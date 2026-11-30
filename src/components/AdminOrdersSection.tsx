@@ -313,7 +313,7 @@ export function AdminOrdersSection({ supabase, formatRupiah, onPendingCountChang
                             await supabase.from('orders').update({ proof_url: '' }).eq('id', order.id);
                             setOrders((prev: any[]) => prev.map((it) => it.id === order.id ? { ...it, proof_url: '' } : it));
                           }}
-                          className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[11px] font-medium transition cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-semibold transition cursor-pointer"
                         >
                           Hapus Bukti TF
                         </button>
