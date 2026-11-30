@@ -763,50 +763,56 @@ export default function App() {
 
       return (
         <div className="min-h-screen bg-[#fafafa] text-zinc-950">
-          <header className="sticky top-0 z-30 bg-white border-b border-zinc-200">
-            <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <span className="font-display font-bold text-base sm:text-lg tracking-tight text-zinc-950">
-                  {STORE_NAME_FIRST}.{STORE_NAME_SECOND}
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-zinc-950 text-white text-[10px] font-bold uppercase tracking-wider">
-                  ADMIN
-                </span>
-              </div>
-              <div className="flex items-center gap-2 flex-wrap justify-end">
-                <button
-                  type="button"
-                  onClick={() => setAdminTab('products')}
-                  className="px-3 py-1.5 rounded-xl text-xs font-semibold border bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200 transition cursor-pointer"
-                >
-                  Kelola Produk
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAdminTab('orders')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200 transition cursor-pointer"
-                >
-                  <Package className="w-3.5 h-3.5" />
-                  <span>Pesanan Masuk</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAdminTab('revenue')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border bg-zinc-950 text-white border-zinc-950 transition cursor-pointer"
-                >
-                  <span className="inline-flex items-center justify-center w-4 h-4 rounded bg-white text-zinc-950 text-[10px] font-bold">Rp</span>
-                  <span>Pemasukan</span>
-                </button>
-                <a
-                  href="#top"
-                  onClick={() => { window.location.hash = ''; }}
-                  className="px-3 py-1.5 rounded-xl text-xs font-semibold border bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200 transition"
-                >
-                  Lihat Toko
-                </a>
-              </div>
+          <header className="bg-white border-b border-neutral-200 sticky top-0 z-20">
+          <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="font-black tracking-tight text-lg">
+                {STORE_NAME_FIRST}
+                <span className="text-neutral-400">.</span>
+                {STORE_NAME_SECOND}
+              </span>
+              <span className="text-[10px] font-bold px-2 py-0.5 bg-black text-white rounded-full">
+                ADMIN
+              </span>
             </div>
-          </header>
+        <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setAdminTab('products')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${(adminTab as string) === 'products' ? 'bg-zinc-950 text-white border-zinc-950' : 'bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200'}`}
+              >
+                Kelola Produk
+              </button>
+              <button type="button" onClick={() => setAdminTab('orders')} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${(adminTab as string) === 'orders' ? 'bg-zinc-950 text-white border-zinc-950' : 'bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200'}`}>
+              <Package className="w-3.5 h-3.5" /> Pesanan Masuk {pendingOrdersCount > 0 && <span className="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-black text-[10px] font-bold inline-flex items-center justify-center">{pendingOrdersCount}</span>}
+            </button>
+              <button
+                type="button"
+                onClick={() => setAdminTab('revenue')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${(adminTab as string) === 'revenue' ? 'bg-zinc-950 text-white border-zinc-950' : 'bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200'}`}
+              >
+                <span className="inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-bold ${(adminTab as string) === 'revenue' ? 'bg-white text-zinc-950' : 'bg-zinc-950 text-white'}">Rp</span>
+                <span>Pemasukan</span>
+              </button>
+            <button
+                onClick={() => {
+                  window.location.hash = '';
+                  setIsAdminRoute(false);
+                }}
+                className="text-xs font-medium px-3 py-1.5 border border-neutral-300 rounded-lg hover:bg-neutral-100"
+              >
+                Lihat Toko
+              </button>
+              <button
+                onClick={() => setIsAdminLoggedIn(false)}
+                className="p-2 text-neutral-500 hover:text-red-600"
+                title="Keluar"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </header>
 
           <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -902,46 +908,8 @@ export default function App() {
     if (adminTab === 'orders') {
       return (
         <div className="min-h-screen bg-neutral-50 text-neutral-900">
-          <header className="sticky top-0 z-30 bg-white border-b border-neutral-200">
-            <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <span className="font-display text-lg font-bold tracking-tight">
-                  {STORE_NAME_FIRST}<span className="text-neutral-400">.</span>{STORE_NAME_SECOND}
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-black text-white text-[10px] font-bold uppercase tracking-wider">Admin</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button type="button" onClick={() => setAdminTab('products')} className="px-3 py-1.5 rounded-lg border border-neutral-300 hover:bg-neutral-100 text-xs font-semibold text-neutral-700 transition cursor-pointer">
-                  Kelola Produk
-                </button>
-                <button type="button" onClick={() => setAdminTab('orders')} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black text-white text-xs font-semibold cursor-pointer">
-                  <Package className="w-3.5 h-3.5" /> Pesanan Masuk {pendingOrdersCount > 0 && <span className="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-black text-[10px] font-bold inline-flex items-center justify-center">{pendingOrdersCount}</span>}
-                </button>
-              <button
-                type="button"
-                onClick={() => setAdminTab('revenue')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200 transition cursor-pointer"
-              >
-                <span className="inline-flex items-center justify-center w-4 h-4 rounded bg-zinc-950 text-white text-[10px] font-bold">Rp</span>
-                <span>Pemasukan</span>
-              </button>
-                <button type="button" onClick={() => { window.location.hash = ''; }} className="hidden sm:inline-flex px-3 py-1.5 rounded-lg border border-neutral-200 hover:bg-neutral-100 text-xs font-medium text-neutral-600 transition cursor-pointer">
-                  Lihat Toko
-                </button>
-              </div>
-            </div>
-          </header>
-          <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-            <AdminOrdersSection supabase={supabase} formatRupiah={formatRupiah} onPendingCountChange={setPendingOrdersCount} />
-          </main>
-        </div>
-      );
-    }
-
-    return (
-      <div className="min-h-screen bg-neutral-50 text-neutral-900 pb-20">
-        <header className="bg-white border-b border-neutral-200 sticky top-0 z-20">
-          <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
+          <header className="bg-white border-b border-neutral-200 sticky top-0 z-20">
+          <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="font-black tracking-tight text-lg">
                 {STORE_NAME_FIRST}
@@ -956,19 +924,78 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setAdminTab('products')}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold border bg-zinc-950 text-white border-zinc-950 transition cursor-pointer"
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${(adminTab as string) === 'products' ? 'bg-zinc-950 text-white border-zinc-950' : 'bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200'}`}
               >
                 Kelola Produk
               </button>
-              <button type="button" onClick={() => setAdminTab('orders')} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200 transition cursor-pointer">
+              <button type="button" onClick={() => setAdminTab('orders')} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${(adminTab as string) === 'orders' ? 'bg-zinc-950 text-white border-zinc-950' : 'bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200'}`}>
               <Package className="w-3.5 h-3.5" /> Pesanan Masuk {pendingOrdersCount > 0 && <span className="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-black text-[10px] font-bold inline-flex items-center justify-center">{pendingOrdersCount}</span>}
             </button>
               <button
                 type="button"
                 onClick={() => setAdminTab('revenue')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200 transition cursor-pointer"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${(adminTab as string) === 'revenue' ? 'bg-zinc-950 text-white border-zinc-950' : 'bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200'}`}
               >
-                <span className="inline-flex items-center justify-center w-4 h-4 rounded bg-zinc-950 text-white text-[10px] font-bold">Rp</span>
+                <span className="inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-bold ${(adminTab as string) === 'revenue' ? 'bg-white text-zinc-950' : 'bg-zinc-950 text-white'}">Rp</span>
+                <span>Pemasukan</span>
+              </button>
+            <button
+                onClick={() => {
+                  window.location.hash = '';
+                  setIsAdminRoute(false);
+                }}
+                className="text-xs font-medium px-3 py-1.5 border border-neutral-300 rounded-lg hover:bg-neutral-100"
+              >
+                Lihat Toko
+              </button>
+              <button
+                onClick={() => setIsAdminLoggedIn(false)}
+                className="p-2 text-neutral-500 hover:text-red-600"
+                title="Keluar"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </header>
+          <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+            <AdminOrdersSection supabase={supabase} formatRupiah={formatRupiah} onPendingCountChange={setPendingOrdersCount} />
+          </main>
+        </div>
+      );
+    }
+
+    return (
+      <div className="min-h-screen bg-neutral-50 text-neutral-900 pb-20">
+        <header className="bg-white border-b border-neutral-200 sticky top-0 z-20">
+          <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="font-black tracking-tight text-lg">
+                {STORE_NAME_FIRST}
+                <span className="text-neutral-400">.</span>
+                {STORE_NAME_SECOND}
+              </span>
+              <span className="text-[10px] font-bold px-2 py-0.5 bg-black text-white rounded-full">
+                ADMIN
+              </span>
+            </div>
+        <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setAdminTab('products')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${(adminTab as string) === 'products' ? 'bg-zinc-950 text-white border-zinc-950' : 'bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200'}`}
+              >
+                Kelola Produk
+              </button>
+              <button type="button" onClick={() => setAdminTab('orders')} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${(adminTab as string) === 'orders' ? 'bg-zinc-950 text-white border-zinc-950' : 'bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200'}`}>
+              <Package className="w-3.5 h-3.5" /> Pesanan Masuk {pendingOrdersCount > 0 && <span className="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-black text-[10px] font-bold inline-flex items-center justify-center">{pendingOrdersCount}</span>}
+            </button>
+              <button
+                type="button"
+                onClick={() => setAdminTab('revenue')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${(adminTab as string) === 'revenue' ? 'bg-zinc-950 text-white border-zinc-950' : 'bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200'}`}
+              >
+                <span className="inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-bold ${(adminTab as string) === 'revenue' ? 'bg-white text-zinc-950' : 'bg-zinc-950 text-white'}">Rp</span>
                 <span>Pemasukan</span>
               </button>
             <button
