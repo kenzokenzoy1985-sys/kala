@@ -953,7 +953,14 @@ export default function App() {
               </span>
             </div>
         <div className="flex items-center gap-3">
-              <button type="button" onClick={() => setAdminTab('orders')} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black hover:bg-neutral-800 text-white text-xs font-semibold transition cursor-pointer">
+              <button
+                type="button"
+                onClick={() => setAdminTab('products')}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold border bg-zinc-950 text-white border-zinc-950 transition cursor-pointer"
+              >
+                Kelola Produk
+              </button>
+              <button type="button" onClick={() => setAdminTab('orders')} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200 transition cursor-pointer">
               <Package className="w-3.5 h-3.5" /> Pesanan Masuk {pendingOrdersCount > 0 && <span className="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-black text-[10px] font-bold inline-flex items-center justify-center">{pendingOrdersCount}</span>}
             </button>
               <button
