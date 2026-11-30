@@ -132,7 +132,7 @@ export default function App() {
   const [orderSuccess, setOrderSuccess] = useState<{ id: string; total: number } | null>(null);
   const [copiedNominal, setCopiedNominal] = useState<boolean>(false);
   const [isOrdersOpen, setIsOrdersOpen] = useState<boolean>(false);
-  const [adminTab, setAdminTab] = useState<'products' | 'orders'>('products');
+  const [adminTab, setAdminTab] = useState<'products' | 'orders' | 'revenue'>('products');
   const [pendingOrdersCount, setPendingOrdersCount] = useState<number>(0);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [myOrderCodes, setMyOrderCodes] = useState<string[]>(() => {
@@ -145,6 +145,17 @@ export default function App() {
   });
 
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState<boolean>(false);
+  const [revenueOrders, setRevenueOrders] = useState<any[]>([]);
+  useEffect(() => {
+    if (!isAdminRoute || !isAdminLoggedIn || adminTab !== "revenue" || !supabase) return;
+    supabase
+      .from("orders")
+      .select("id, order_code, customer_name, items, total, status, created_at")
+      .order("created_at", { ascending: false })
+      .then(({ data }) => {
+        if (data) setRevenueOrders(data);
+      });
+  }, [isAdminRoute, isAdminLoggedIn, adminTab]);
 
 
   useEffect(() => {
@@ -716,6 +727,178 @@ export default function App() {
       );
     }
 
+    if (adminTab === 'revenue') {
+      const validOrders = (revenueOrders || []).filter((o: any) => {
+        const st = String(o.status || '').toLowerCase();
+        return st !== 'cancelled' && st !== 'dibatalkan' && st !== 'batal';
+      });
+      const completedOrders = validOrders.filter((o: any) => {
+        const st = String(o.status || '').toLowerCase();
+        return st === 'completed' || st === 'selesai';
+      });
+      const inProgressOrders = validOrders.filter((o: any) => {
+        const st = String(o.status || '').toLowerCase();
+        return st !== 'completed' && st !== 'selesai';
+      });
+      const cancelledCount = (revenueOrders || []).length - validOrders.length;
+
+      const totalRevenue = validOrders.reduce((sum: number, o: any) => sum + (Number(o.total) || 0), 0);
+      const completedRevenue = completedOrders.reduce((sum: number, o: any) => sum + (Number(o.total) || 0), 0);
+      const inProgressRevenue = inProgressOrders.reduce((sum: number, o: any) => sum + (Number(o.total) || 0), 0);
+      const totalPcs = validOrders.reduce((sum: number, o: any) => {
+        const items = Array.isArray(o.items) ? o.items : [];
+        return sum + items.reduce((s: number, it: any) => s + (Number(it.quantity) || 1), 0);
+      }, 0);
+
+      const monthlyMap: Record<string, { label: string; total: number; count: number }> = {};
+      validOrders.forEach((o: any) => {
+        const d = o.created_at ? new Date(o.created_at) : new Date();
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        const label = d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+        if (!monthlyMap[key]) monthlyMap[key] = { label, total: 0, count: 0 };
+        monthlyMap[key].total += Number(o.total) || 0;
+        monthlyMap[key].count += 1;
+      });
+      const monthlyList = Object.entries(monthlyMap).sort((a, b) => b[0].localeCompare(a[0]));
+
+      return (
+        <div className="min-h-screen bg-[#fafafa] text-zinc-950">
+          <header className="sticky top-0 z-30 bg-white border-b border-zinc-200">
+            <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="font-display font-bold text-base sm:text-lg tracking-tight text-zinc-950">
+                  {STORE_NAME_FIRST}.{STORE_NAME_SECOND}
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-zinc-950 text-white text-[10px] font-bold uppercase tracking-wider">
+                  ADMIN
+                </span>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap justify-end">
+                <button
+                  type="button"
+                  onClick={() => setAdminTab('products')}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold border bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200 transition cursor-pointer"
+                >
+                  Kelola Produk
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAdminTab('orders')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200 transition cursor-pointer"
+                >
+                  <Package className="w-3.5 h-3.5" />
+                  <span>Pesanan Masuk</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAdminTab('revenue')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border bg-zinc-950 text-white border-zinc-950 transition cursor-pointer"
+                >
+                  <span className="inline-flex items-center justify-center w-4 h-4 rounded bg-white text-zinc-950 text-[10px] font-bold">Rp</span>
+                  <span>Pemasukan</span>
+                </button>
+                <a
+                  href="#top"
+                  onClick={() => { window.location.hash = ''; }}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold border bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200 transition"
+                >
+                  Lihat Toko
+                </a>
+              </div>
+            </div>
+          </header>
+
+          <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="rounded-2xl bg-zinc-950 text-white p-5 shadow-sm">
+                <p className="text-xs text-zinc-400 font-medium">Total Pemasukan (Valid)</p>
+                <p className="font-display text-2xl sm:text-3xl font-bold mt-1.5">{formatRupiah(totalRevenue)}</p>
+                <p className="text-[11px] text-zinc-400 mt-2">{validOrders.length} transaksi • {cancelledCount} dibatalkan</p>
+              </div>
+
+              <div className="rounded-2xl bg-white border border-zinc-200 p-5 shadow-xs">
+                <p className="text-xs text-zinc-500 font-medium">Pesanan Selesai</p>
+                <p className="font-display text-xl sm:text-2xl font-bold text-emerald-700 mt-1.5">{formatRupiah(completedRevenue)}</p>
+                <p className="text-[11px] text-zinc-500 mt-2">{completedOrders.length} pesanan beres</p>
+              </div>
+
+              <div className="rounded-2xl bg-white border border-zinc-200 p-5 shadow-xs">
+                <p className="text-xs text-zinc-500 font-medium">Sedang Diproses</p>
+                <p className="font-display text-xl sm:text-2xl font-bold text-zinc-950 mt-1.5">{formatRupiah(inProgressRevenue)}</p>
+                <p className="text-[11px] text-zinc-500 mt-2">{inProgressOrders.length} menunggu / dikemas / dikirim</p>
+              </div>
+
+              <div className="rounded-2xl bg-white border border-zinc-200 p-5 shadow-xs">
+                <p className="text-xs text-zinc-500 font-medium">Total Produk Terjual</p>
+                <p className="font-display text-xl sm:text-2xl font-bold text-zinc-950 mt-1.5">{totalPcs} pcs</p>
+                <p className="text-[11px] text-zinc-500 mt-2">
+                  Rata-rata {validOrders.length ? formatRupiah(Math.round(totalRevenue / validOrders.length)) : 'Rp 0'} / order
+                </p>
+              </div>
+            </div>
+
+            {monthlyList.length > 0 && (
+              <div className="rounded-2xl bg-white border border-zinc-200 p-5 shadow-xs">
+                <h3 className="font-display font-bold text-base text-zinc-950 mb-3">Rekap Pemasukan per Bulan</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {monthlyList.map(([k, m]) => (
+                    <div key={k} className="rounded-xl bg-zinc-50 border border-zinc-200 p-3.5 flex items-center justify-between">
+                      <div>
+                        <p className="text-xs font-semibold text-zinc-900">{m.label}</p>
+                        <p className="text-[11px] text-zinc-500">{m.count} pesanan</p>
+                      </div>
+                      <p className="font-display font-bold text-sm text-zinc-950">{formatRupiah(m.total)}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="rounded-2xl bg-white border border-zinc-200 overflow-hidden shadow-xs">
+              <div className="px-5 py-4 border-b border-zinc-200 flex items-center justify-between">
+                <h3 className="font-display font-bold text-base text-zinc-950">Rincian Pemasukan</h3>
+                <span className="text-xs text-zinc-500">{validOrders.length} transaksi</span>
+              </div>
+              {validOrders.length === 0 ? (
+                <div className="p-10 text-center text-xs text-zinc-500">Belum ada pemasukan yang tercatat.</div>
+              ) : (
+                <div className="divide-y divide-zinc-100">
+                  {validOrders.map((o: any) => {
+                    const st = String(o.status || 'pending').toLowerCase();
+                    const isDone = st === 'completed' || st === 'selesai';
+                    const tgl = o.created_at
+                      ? new Date(o.created_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
+                      : '-';
+                    const itemsSummary = Array.isArray(o.items)
+                      ? o.items.map((it: any) => `${it.name} (${it.size}) x${it.quantity}`).join(', ')
+                      : '';
+                    return (
+                      <div key={o.id} className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-zinc-950">{o.order_code}</span>
+                            <span className="text-[11px] text-zinc-400">• {tgl}</span>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${isDone ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-zinc-100 text-zinc-700 border border-zinc-200'}`}>
+                              {isDone ? 'Selesai' : 'Proses'}
+                            </span>
+                          </div>
+                          <p className="text-xs text-zinc-800 font-medium mt-0.5">{o.customer_name}</p>
+                          {itemsSummary && <p className="text-[11px] text-zinc-500 truncate">{itemsSummary}</p>}
+                        </div>
+                        <div className="font-display font-bold text-sm text-zinc-950 shrink-0">
+                          +{formatRupiah(Number(o.total) || 0)}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </main>
+        </div>
+      );
+    }
+
     if (adminTab === 'orders') {
       return (
         <div className="min-h-screen bg-neutral-50 text-neutral-900">
@@ -734,6 +917,14 @@ export default function App() {
                 <button type="button" onClick={() => setAdminTab('orders')} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black text-white text-xs font-semibold cursor-pointer">
                   <Package className="w-3.5 h-3.5" /> Pesanan Masuk {pendingOrdersCount > 0 && <span className="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-black text-[10px] font-bold inline-flex items-center justify-center">{pendingOrdersCount}</span>}
                 </button>
+              <button
+                type="button"
+                onClick={() => setAdminTab('revenue')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200 transition cursor-pointer"
+              >
+                <span className="inline-flex items-center justify-center w-4 h-4 rounded bg-zinc-950 text-white text-[10px] font-bold">Rp</span>
+                <span>Pemasukan</span>
+              </button>
                 <button type="button" onClick={() => { window.location.hash = ''; }} className="hidden sm:inline-flex px-3 py-1.5 rounded-lg border border-neutral-200 hover:bg-neutral-100 text-xs font-medium text-neutral-600 transition cursor-pointer">
                   Lihat Toko
                 </button>
@@ -765,6 +956,14 @@ export default function App() {
               <button type="button" onClick={() => setAdminTab('orders')} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black hover:bg-neutral-800 text-white text-xs font-semibold transition cursor-pointer">
               <Package className="w-3.5 h-3.5" /> Pesanan Masuk {pendingOrdersCount > 0 && <span className="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-black text-[10px] font-bold inline-flex items-center justify-center">{pendingOrdersCount}</span>}
             </button>
+              <button
+                type="button"
+                onClick={() => setAdminTab('revenue')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200 transition cursor-pointer"
+              >
+                <span className="inline-flex items-center justify-center w-4 h-4 rounded bg-zinc-950 text-white text-[10px] font-bold">Rp</span>
+                <span>Pemasukan</span>
+              </button>
             <button
                 onClick={() => {
                   window.location.hash = '';
