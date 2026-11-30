@@ -306,6 +306,19 @@ export function AdminOrdersSection({ supabase, formatRupiah, onPendingCountChang
                       {copiedId === order.id ? <><Check className="w-3.5 h-3.5 text-emerald-600" /> Tersalin</> : <><Copy className="w-3.5 h-3.5" /> Salin Alamat</>}
                     </button>
                     {order.proof_url && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!confirm('Hapus foto bukti transfer ini biar hemat database? (Data pesanan tetap aman)')) return;
+                            await supabase.from('orders').update({ proof_url: '' }).eq('id', order.id);
+                            setOrders((prev: any[]) => prev.map((it) => it.id === order.id ? { ...it, proof_url: '' } : it));
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[11px] font-medium transition cursor-pointer"
+                        >
+                          Hapus Bukti TF
+                        </button>
+                      )}
+                      {order.proof_url && (
                       <button
                         type="button"
                         onClick={() => setPreviewProof(order.proof_url || null)}

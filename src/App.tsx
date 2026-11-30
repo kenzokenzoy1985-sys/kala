@@ -12,6 +12,7 @@ import { OrderTrackingModal } from './components/OrderTrackingModal';
 import { AdminOrdersSection } from './components/AdminOrdersSection';
 import { EditProductModal } from './components/EditProductModal';
 
+
 const STORE_NAME_FIRST = 'WS';
 const STORE_NAME_SECOND = 'STORE';
 const WHATSAPP_NUMBER = '6282321942197';
