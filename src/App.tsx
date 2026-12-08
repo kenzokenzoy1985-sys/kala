@@ -1671,7 +1671,7 @@ export default function App() {
           {/* Minimal Footer */}
           <footer className="mt-16 pt-8 border-t border-zinc-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
             <span className="font-display tracking-wide">© 2026 {STORE_NAME_FIRST}.{STORE_NAME_SECOND} — Official Olshop</span>
-            <span>Gunakan kode <strong className="text-zinc-900">OFFICIALWS</strong> untuk diskon 5%</span>
+            
           </footer>
         </main>
       </div>
@@ -1805,7 +1805,7 @@ export default function App() {
                     name="promo_code_entry"
                     value={promoInput}
                     onChange={(e) => { setPromoInput(e.target.value); if (promoApplied) setPromoApplied(false); }}
-                    placeholder="Kode promo (OFFICIALWS)"
+                    placeholder="Kode promo"
                     className="flex-1 bg-zinc-50 border border-zinc-200 focus:border-zinc-900 rounded-xl px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none"
                   />
                   <button
