@@ -65,11 +65,10 @@ export function OrderTrackingModal({ isOpen, onClose, supabase, formatRupiah, sa
     }
     setLoading(true);
     try {
-      const { data } = await supabase
-        .from('orders')
-        .select('*')
-        .in('order_code', savedOrderCodes)
-        .order('created_at', { ascending: false });
+      const { data } = await supabase.rpc('track_orders_safe', {
+        p_codes: savedOrderCodes,
+        p_query: '',
+      });
       setOrders((data as OrderRecord[]) || []);
     } finally {
       setLoading(false);
@@ -96,13 +95,10 @@ export function OrderTrackingModal({ isOpen, onClose, supabase, formatRupiah, sa
     setLoading(true);
     setSearched(true);
     try {
-      const safe = q.replace(/[,%]/g, '');
-      const { data } = await supabase
-        .from('orders')
-        .select('*')
-        .or(`order_code.ilike.%${safe}%,customer_phone.ilike.%${safe}%`)
-        .order('created_at', { ascending: false })
-        .limit(10);
+      const { data } = await supabase.rpc('track_orders_safe', {
+        p_codes: [],
+        p_query: q.trim(),
+      });
       setOrders((data as OrderRecord[]) || []);
     } finally {
       setLoading(false);

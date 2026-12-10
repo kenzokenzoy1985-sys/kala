@@ -16,7 +16,6 @@ import { EditProductModal } from './components/EditProductModal';
 const STORE_NAME_FIRST = 'WS';
 const STORE_NAME_SECOND = 'STORE';
 const WHATSAPP_NUMBER = '6282321942197';
-const ADMIN_PASSWORD = 'ADMINWS312';
 
 const SUPABASE_URL = 'https://pymfcglqwejqfixmhnlf.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_QqUkadWoEnWcCZMhLxfhjA_NcFS8yr-';
@@ -145,6 +144,21 @@ export default function App() {
   });
 
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState<boolean>(false);
+  const [adminEmailInput, setAdminEmailInput] = useState<string>('admin');
+  const [authLoading, setAuthLoading] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      setIsAdminLoggedIn(!!data.session);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      setIsAdminLoggedIn(!!session);
+    });
+    return () => {
+      sub.subscription.unsubscribe();
+    };
+  }, []);
   const [revenueOrders, setRevenueOrders] = useState<any[]>([]);
   useEffect(() => {
     if (!isAdminRoute || !isAdminLoggedIn || adminTab !== "revenue" || !supabase) return;
@@ -542,7 +556,13 @@ export default function App() {
 
     try {
       if (supabase) {
-        await supabase.from('orders').insert([{
+        const lastOrderTs = Number(localStorage.getItem('ws_last_order_ts') || '0');
+      if (Date.now() - lastOrderTs < 15000) {
+        alert('Tunggu 15 detik sebelum membuat pesanan baru.');
+        return;
+      }
+      localStorage.setItem('ws_last_order_ts', String(Date.now()));
+      await supabase.from('orders').insert([{
           order_code: orderCode,
           shipping_estimate: 'Estimasi dikirim dalam 1x24 jam setelah konfirmasi',
           customer_name: customerName.trim(),
@@ -679,39 +699,68 @@ export default function App() {
             </div>
 
             <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (passwordInput === ADMIN_PASSWORD) {
-                  setIsAdminLoggedIn(true);
-                  setLoginError('');
-                } else {
-                  setLoginError('Password salah!');
-                }
-              }}
-              className="space-y-4"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!supabase) {
+                setLoginError('Koneksi database belum siap.');
+                return;
+              }
+              setAuthLoading(true);
+              setLoginError('');
+              const rawUser = adminEmailInput.trim() || 'admin';
+              const loginEmail = rawUser.includes('@') ? rawUser : `${rawUser}@wsstore.id`;
+              const { error: authErr } = await supabase.auth.signInWithPassword({
+                email: loginEmail,
+                password: passwordInput,
+              });
+              setAuthLoading(false);
+              if (authErr) {
+                setLoginError('Username/email atau password admin salah.');
+              } else {
+                setIsAdminLoggedIn(true);
+                setPasswordInput('');
+                setLoginError('');
+              }
+            }}
+            className="space-y-4"
+          >
+            <div>
+              <label className="block text-xs font-medium text-neutral-400 mb-1.5">
+                Username / Email Admin
+              </label>
+              <input
+                type="text"
+                value={adminEmailInput}
+                onChange={(e) => setAdminEmailInput(e.target.value)}
+                placeholder="admin"
+                autoComplete="username"
+                className="w-full px-3.5 py-2.5 bg-neutral-950 border border-neutral-800 rounded-xl text-sm focus:outline-none focus:border-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-neutral-400 mb-1.5">
+                Password Admin
+              </label>
+              <input
+                type="password"
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                placeholder="Masukkan password..."
+                autoComplete="current-password"
+                className="w-full px-3.5 py-2.5 bg-neutral-950 border border-neutral-800 rounded-xl text-sm focus:outline-none focus:border-white"
+              />
+              {loginError && (
+                <p className="text-xs text-red-400 mt-1.5">{loginError}</p>
+              )}
+            </div>
+            <button
+              type="submit"
+              disabled={authLoading}
+              className="w-full py-2.5 bg-white text-black font-semibold rounded-xl text-sm hover:bg-neutral-200 disabled:opacity-50 transition cursor-pointer"
             >
-              <div>
-                <label className="block text-xs text-neutral-400 mb-1.5">
-                  Password Admin
-                </label>
-                <input
-                  type="password"
-                  value={passwordInput}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                  placeholder="Masukkan password..."
-                  className="w-full px-3.5 py-2.5 bg-neutral-950 border border-neutral-800 rounded-xl text-sm focus:outline-none focus:border-white"
-                />
-                {loginError && (
-                  <p className="text-xs text-red-400 mt-1.5">{loginError}</p>
-                )}
-              </div>
-              <button
-                type="submit"
-                className="w-full py-2.5 bg-white text-black font-semibold rounded-xl text-sm hover:bg-neutral-200 transition"
-              >
-                Masuk Dashboard
-              </button>
-            </form>
+              {authLoading ? 'Memverifikasi...' : 'Masuk Dashboard'}
+            </button>
+          </form>
 
             <button
               onClick={() => {
