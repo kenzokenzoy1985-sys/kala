@@ -6,6 +6,19 @@ const ALLOWED_ORIGINS = [
 
 const rateMap = new Map<string, number>();
 
+function escapeHtml(val: unknown): string {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function formatRupiah(num: unknown): string {
+  const n = Number(num) || 0;
+  return 'Rp ' + n.toLocaleString('id-ID');
+}
+
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -13,15 +26,15 @@ export default async function handler(req: any, res: any) {
 
   const origin = String(req.headers.origin || '');
   const referer = String(req.headers.referer || '');
-  const isAllowed =
-    ALLOWED_ORIGINS.some((o) => origin === o || referer.startsWith(o)) ||
-    origin.endsWith('.vercel.app');
+  const isAllowed = ALLOWED_ORIGINS.some((o) => origin === o || referer.startsWith(o));
 
   if (!isAllowed) {
     return res.status(403).json({ error: 'Forbidden origin' });
   }
 
-  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown')
+    .split(',')[0]
+    .trim();
   const now = Date.now();
   const lastHit = rateMap.get(ip) || 0;
   if (now - lastHit < 10000) {
@@ -35,21 +48,62 @@ export default async function handler(req: any, res: any) {
     return res.status(500).json({ error: 'Telegram env not configured' });
   }
 
-  const { text, photo } = req.body || {};
-  if (!text || typeof text !== 'string' || text.length > 3500) {
+  const body = req.body || {};
+  let messageText = '';
+  let photoDataUrl = '';
+
+  if (typeof body.text === 'string' && body.text.trim()) {
+    messageText = body.text.slice(0, 3500);
+    photoDataUrl = typeof body.photo === 'string' ? body.photo : '';
+  } else if (body.orderId && body.customerName && Array.isArray(body.items)) {
+    const itemLines = body.items
+      .slice(0, 30)
+      .map((it: any, idx: number) => {
+        const name = escapeHtml(it.name || 'Produk');
+        const size = escapeHtml(it.size || '-');
+        const color = it.color ? ` (${escapeHtml(it.color)})` : '';
+        const qty = Number(it.quantity) || 1;
+        const price = formatRupiah((Number(it.price) || 0) * qty);
+        return `${idx + 1}. <b>${name}</b>${color} [${size}] x${qty} — ${price}`;
+      })
+      .join('\n');
+
+    const promoLine = body.promoCode
+      ? `\n🎟 <b>Promo:</b> ${escapeHtml(body.promoCode)} (-${formatRupiah(body.discount)})`
+      : '';
+
+    messageText = [
+      `🛍 <b>ORDER BARU — WS.STORE</b>`,
+      `🆔 <b>Kode:</b> <code>${escapeHtml(body.orderId)}</code>`,
+      ``,
+      `👤 <b>Nama:</b> ${escapeHtml(body.customerName)}`,
+      `📱 <b>No. HP:</b> ${escapeHtml(body.customerPhone)}`,
+      `📍 <b>Alamat:</b> ${escapeHtml(body.customerAddress)}`,
+      ``,
+      `📦 <b>Pesanan:</b>`,
+      itemLines,
+      promoLine,
+      ``,
+      `💰 <b>Total Bayar:</b> <b>${formatRupiah(body.total)}</b>`,
+    ]
+      .filter((line, i, arr) => !(line === '' && arr[i - 1] === ''))
+      .join('\n');
+
+    photoDataUrl = typeof body.proofBase64 === 'string' ? body.proofBase64 : '';
+  } else {
     return res.status(400).json({ error: 'Invalid payload' });
   }
 
   try {
-    if (photo && typeof photo === 'string' && photo.startsWith('data:image/')) {
-      if (photo.length > 6_000_000) {
+    if (photoDataUrl && photoDataUrl.startsWith('data:image/')) {
+      if (photoDataUrl.length > 6_000_000) {
         return res.status(413).json({ error: 'Image too large' });
       }
-      const base64Data = photo.split(',')[1];
+      const base64Data = photoDataUrl.split(',')[1];
       const buffer = Buffer.from(base64Data, 'base64');
       const form = new FormData();
       form.append('chat_id', chatId);
-      form.append('caption', text.slice(0, 1024));
+      form.append('caption', messageText.slice(0, 1024));
       form.append('parse_mode', 'HTML');
       form.append('photo', new Blob([buffer], { type: 'image/jpeg' }), 'bukti-tf.jpg');
 
@@ -66,7 +120,7 @@ export default async function handler(req: any, res: any) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         chat_id: chatId,
-        text,
+        text: messageText,
         parse_mode: 'HTML',
       }),
     });
