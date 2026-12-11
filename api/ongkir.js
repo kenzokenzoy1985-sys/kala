@@ -42,10 +42,7 @@ async function getOriginCibinongId() {
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS");
-  res.setHeader(
-    "Cache-Control",
-    "s-maxage=86400, stale-while-revalidate=604800"
-  );
+  res.setHeader("Cache-Control", "public, s-maxage=604800, stale-while-revalidate=2592000");
   if (req.method === "OPTIONS") return res.status(200).end();
 
   const { action, q, destination, weight, city } = req.query || {};
@@ -82,7 +79,8 @@ export default async function handler(req, res) {
 
     if (action === "cost") {
       let destId = String(destination || "").trim();
-      const totalWeight = Math.max(100, Number(weight) || 500);
+      const rawWeight = Math.max(100, Number(weight) || 500);
+      const totalWeight = Math.ceil(rawWeight / 1000) * 1000;
 
       // Jika ID lama masih angka atau kosong, cari ulang lewat nama kota/kecamatan
       if (!destId || /^\d+$/.test(destId)) {
@@ -116,7 +114,7 @@ export default async function handler(req, res) {
         body: JSON.stringify({
           origin_area_id: originId,
           destination_area_id: destId,
-          couriers: "jne,jnt,sicepat,anteraja,idexpress",
+          couriers: "jne,jnt,sicepat",
           items: [
             {
               name: "WS.STORE Essential Wear",
