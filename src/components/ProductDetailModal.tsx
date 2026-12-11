@@ -33,6 +33,7 @@ const renderFormattedDescription = (raw: string) => {
     blocks.push({ type: "text", text: line });
   }
 
+
   return (
     <span className="block space-y-2.5 leading-relaxed">
       {blocks.map((b, idx) => {
@@ -154,6 +155,12 @@ setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
   const isTotalOut = SIZES.every((s) => (product.stock?.[s] ?? 0) <= 0);
   const colors = product.colors || [];
 
+
+  const colorImagesMap: Record<string, string> = (product as any).colorImages || (product as any).color_images || {};
+  const activeImgUrl = images[activeImgIdx] || images[0] || '';
+  const colorFromUrl = Object.entries(colorImagesMap).find(([, url]) => url === activeImgUrl)?.[0];
+  const activePhotoColor = colorFromUrl || colors[activeImgIdx] || selectedColor || colors[0] || '';
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-3 sm:p-5" onClick={onClose}>
       <div className="relative w-full max-w-3xl" onClick={(e) => e.stopPropagation()}>
@@ -179,10 +186,21 @@ setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
           {images.length > 1 && (
             <div className="flex gap-2 mt-3 overflow-x-auto pb-1">
               {images.map((img, idx) => (
-                <button key={idx} type="button" onClick={() => setActiveImgIdx(idx)} className={`w-14 h-16 shrink-0 rounded-lg overflow-hidden border transition cursor-pointer ${activeImgIdx === idx ? 'border-zinc-950 ring-1 ring-zinc-950' : 'border-zinc-200 opacity-60 hover:opacity-100'}`}>
+                <button key={idx} type="button" onClick={() => {
+                  setActiveImgIdx(idx);
+                  const targetUrl = images[idx] || '';
+                  const matched = Object.entries(colorImagesMap).find(([, u]) => u === targetUrl)?.[0] || colors[idx];
+                  if (matched) setSelectedColor(matched);
+                }} className={`w-14 h-16 shrink-0 rounded-lg overflow-hidden border transition cursor-pointer ${activeImgIdx === idx ? 'border-zinc-950 ring-1 ring-zinc-950' : 'border-zinc-200 opacity-60 hover:opacity-100'}`}>
                   <img src={img} alt="" className="w-full h-full object-contain" />
                 </button>
               ))}
+            </div>
+          )}
+          {colors.length > 0 && activePhotoColor && (
+            <div className="mt-2.5 flex items-center justify-between px-3 py-1.5 rounded-lg bg-white border border-zinc-200/80 text-[11px]">
+              <span className="text-zinc-500">Warna foto:</span>
+              <span className="font-semibold text-zinc-900">{activePhotoColor}</span>
             </div>
           )}
         </div>
