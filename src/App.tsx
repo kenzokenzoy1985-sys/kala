@@ -202,7 +202,7 @@ export default function App() {
 
     // Check browser localStorage cache first (0 API hits)
     try {
-      const cachedSearches = JSON.parse(localStorage.getItem('ws_dest_search_v1') || '{}');
+      const cachedSearches = JSON.parse(localStorage.getItem('ws_dest_search_v2') || '{}');
       if (Array.isArray(cachedSearches[ql]) && cachedSearches[ql].length > 0) {
         setDestResults(cachedSearches[ql]);
         setIsSearchingDest(false);
@@ -220,9 +220,9 @@ export default function App() {
         if (remote.length > 0) {
           setDestResults(remote);
           try {
-            const cachedSearches = JSON.parse(localStorage.getItem('ws_dest_search_v1') || '{}');
+            const cachedSearches = JSON.parse(localStorage.getItem('ws_dest_search_v2') || '{}');
             cachedSearches[ql] = remote;
-            localStorage.setItem('ws_dest_search_v1', JSON.stringify(cachedSearches));
+            localStorage.setItem('ws_dest_search_v2', JSON.stringify(cachedSearches));
           } catch {}
         } else {
           // Anti-limit fallback option so customer is never stuck
@@ -893,7 +893,7 @@ export default function App() {
     }
     const cacheKey = `${selectedDest.id}_${totalCartWeight}`;
     try {
-      const saved = JSON.parse(localStorage.getItem('ws_ongkir_cache_v1') || '{}');
+      const saved = JSON.parse(localStorage.getItem('ws_ongkir_cache_v2') || '{}');
       if (Array.isArray(saved[cacheKey]) && saved[cacheKey].length > 0) {
         setShippingOptions(saved[cacheKey]);
         setSelectedShipping(saved[cacheKey][0]);
@@ -926,9 +926,9 @@ export default function App() {
           setShippingOptions(opts);
           setSelectedShipping(opts[0]);
           try {
-            const saved = JSON.parse(localStorage.getItem('ws_ongkir_cache_v1') || '{}');
+            const saved = JSON.parse(localStorage.getItem('ws_ongkir_cache_v2') || '{}');
             saved[cacheKey] = opts;
-            localStorage.setItem('ws_ongkir_cache_v1', JSON.stringify(saved));
+            localStorage.setItem('ws_ongkir_cache_v2', JSON.stringify(saved));
           } catch {}
         }
       })
