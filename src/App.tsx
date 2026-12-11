@@ -116,10 +116,10 @@ export default function App() {
       Object.keys(sessionStorage).forEach((k) => { if (/admin|auth-token/i.test(k)) sessionStorage.removeItem(k); });
     } catch {}
     if (!isAdminRoute) {
-      setIsAdminLoggedIn(false);
+      setIsAdminLoggedIn(false); setPasswordInput(''); setAdminEmailInput('');
     }
     const handleLeaveAdmin = () => {
-      setIsAdminLoggedIn(false);
+      setIsAdminLoggedIn(false); setPasswordInput(''); setAdminEmailInput('');
     };
     window.addEventListener('beforeunload', handleLeaveAdmin);
     window.addEventListener('pagehide', handleLeaveAdmin);
@@ -275,7 +275,7 @@ export default function App() {
   });
 
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState<boolean>(false);
-  const [adminEmailInput, setAdminEmailInput] = useState<string>('admin');
+  const [adminEmailInput, setAdminEmailInput] = useState<string>('');
   const [authLoading, setAuthLoading] = useState<boolean>(false);
 
   useEffect(() => {
@@ -1034,8 +1034,8 @@ export default function App() {
               if (authErr) {
                 setLoginError('Username/email atau password admin salah.');
               } else {
-                setIsAdminLoggedIn(true);
-                setPasswordInput('');
+                setIsAdminLoggedIn(true); setPasswordInput(''); setAdminEmailInput('');
+                setPasswordInput(''); setAdminEmailInput('');
                 setLoginError('');
               }
             }}
@@ -1047,24 +1047,30 @@ export default function App() {
               </label>
               <input
                 type="text"
+                name="ws_admin_user"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
                 value={adminEmailInput}
                 onChange={(e) => setAdminEmailInput(e.target.value)}
-                placeholder="admin"
-                autoComplete="username"
-                className="w-full px-3.5 py-2.5 bg-neutral-950 border border-neutral-800 rounded-xl text-sm focus:outline-none focus:border-white"
+                placeholder="Username / Email admin..."
+                className="w-full bg-zinc-50 border border-zinc-200 focus:border-zinc-900 rounded-xl px-3.5 py-2.5 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none"
               />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-neutral-400 mb-1.5">
-                Password Admin
-              </label>
               <input
-                type="password"
+                type="text"
+                name="ws_verify_code"
+                autoComplete="one-time-code"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                data-lpignore="true"
+                data-1p-ignore="true"
+                style={{ WebkitTextSecurity: 'disc' } as React.CSSProperties}
                 value={passwordInput}
                 onChange={(e) => setPasswordInput(e.target.value)}
-                placeholder="Masukkan password..."
-                autoComplete="current-password"
-                className="w-full px-3.5 py-2.5 bg-neutral-950 border border-neutral-800 rounded-xl text-sm focus:outline-none focus:border-white"
+                placeholder="Masukkan password admin..."
+                className="w-full bg-zinc-50 border border-zinc-200 focus:border-zinc-900 rounded-xl px-3.5 py-2.5 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none"
               />
               {loginError && (
                 <p className="text-xs text-red-400 mt-1.5">{loginError}</p>
