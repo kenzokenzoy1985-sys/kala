@@ -177,6 +177,7 @@ export default function App() {
   const [selectedShipping, setSelectedShipping] = useState<{ courier: string; service: string; description: string; cost: number; etd: string; isJabodetabek?: boolean } | null>(null);
   const [isLoadingShipping, setIsLoadingShipping] = useState(false);
   const [shippingError, setShippingError] = useState('');
+  const [isOngkirQuotaExhausted, setIsOngkirQuotaExhausted] = useState(false);
 
   const [forceRemoteSearch, setForceRemoteSearch] = useState(false);
 
@@ -214,6 +215,7 @@ export default function App() {
       try {
         const res = await fetch(`/api/ongkir?action=search&q=${encodeURIComponent(q)}`);
         const json = await res.json();
+        if (!res.ok || json?.error) setIsOngkirQuotaExhausted(true);
         const remote = Array.isArray(json.data) ? json.data : [];
         if (remote.length > 0) {
           setDestResults(remote);
@@ -918,7 +920,8 @@ export default function App() {
           }];
           setShippingOptions(fallbackOpt);
           setSelectedShipping(fallbackOpt[0]);
-          setShippingError('Menggunakan tarif estimasi luar Jabodetabek (akan dikonfirmasi admin).');
+          setIsOngkirQuotaExhausted(true);
+            setShippingError('Kuota cek ongkir otomatis hari ini penuh. Silakan lanjut pemesanan via WhatsApp admin.');
         } else {
           setShippingOptions(opts);
           setSelectedShipping(opts[0]);
@@ -2440,18 +2443,24 @@ export default function App() {
 {promoApplied && <div className="flex justify-between text-emerald-700 font-medium"><span>Diskon OFFICIALWS (5%)</span><span>-{formatRupiah(discount)}</span></div>}
                   <div className="flex justify-between text-sm font-bold text-zinc-950 pt-1.5 border-t border-zinc-200"><span>Total Bayar</span><span className="font-display text-base">{formatRupiah(total)}</span></div>
                 </div>
+                {isOngkirQuotaExhausted && (
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] leading-relaxed">
+                    <p className="font-semibold">Cek ongkir otomatis sedang penuh hari ini.</p>
+                    <p className="mt-0.5">Silakan klik tombol <strong>WhatsApp</strong> di bawah untuk konfirmasi ongkir &amp; pembayaran langsung dengan admin.</p>
+                  </div>
+                )}
                 <button
                   type="button"
-                  disabled={selectedCart.length === 0}
+                  disabled={selectedCart.length === 0 || isOngkirQuotaExhausted}
                   onClick={handleOpenQris}
                   className="w-full py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 disabled:bg-zinc-200 disabled:text-zinc-400 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:cursor-not-allowed shadow-md shadow-zinc-950/10"
                 >
-                  <ShoppingBag className="w-4 h-4" /> {selectedCart.length === 0 ? 'Pilih Barang Dulu' : `Lanjut ke Pembayaran (${selectedCount})`}
+                  <ShoppingBag className="w-4 h-4" /> {selectedCart.length === 0 ? 'Pilih Barang Dulu' : isOngkirQuotaExhausted ? 'Lanjut via WhatsApp di Bawah' : `Lanjut ke Pembayaran (${selectedCount})`}
                 </button>
                 <button
                   type="button"
                   onClick={handleCheckoutWhatsApp}
-                  className="w-full py-2 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-200 text-zinc-600 hover:text-zinc-950 font-medium text-[11px] flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  className={`w-full py-2.5 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer ${isOngkirQuotaExhausted ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/20' : 'bg-white hover:bg-zinc-50 border border-zinc-200 text-zinc-600 hover:text-zinc-950 text-[11px] font-medium'}`}
                 >
                   <Phone className="w-3.5 h-3.5" /> Tanya / Pesan via WhatsApp jika ada kendala
                 </button>
