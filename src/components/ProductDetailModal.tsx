@@ -174,7 +174,7 @@ export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, fo
     if (!product) return;
     setActiveImgIdx(0);
 setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
-    setSelectedColor(product.colors?.[0] || '');
+    setSelectedColor('');
   }, [product]);
 
   if (!product) return null;
@@ -187,9 +187,10 @@ setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
 
 
   const colorImagesMap: Record<string, string> = (product as any).colorImages || (product as any).color_images || {};
+  const hasExplicitColorMap = Object.keys(colorImagesMap).length > 0;
   const activeImgUrl = images[activeImgIdx] || images[0] || '';
   const colorFromUrl = Object.entries(colorImagesMap).find(([, url]) => url === activeImgUrl)?.[0];
-  const activePhotoColor = colorFromUrl || colors[activeImgIdx] || selectedColor || colors[0] || '';
+  const activePhotoColor = colorFromUrl || (!hasExplicitColorMap && activeImgIdx > 0 ? (colors[activeImgIdx - 1] || '') : '');
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-3 sm:p-5" onClick={onClose}>
@@ -219,8 +220,8 @@ setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
                 <button key={idx} type="button" onClick={() => {
                   setActiveImgIdx(idx);
                   const targetUrl = images[idx] || '';
-                  const matched = Object.entries(colorImagesMap).find(([, u]) => u === targetUrl)?.[0] || colors[idx];
-                  if (matched) setSelectedColor(matched);
+                  const matched = Object.entries(colorImagesMap).find(([, u]) => u === targetUrl)?.[0] || (!hasExplicitColorMap && idx > 0 ? colors[idx - 1] : '');
+                  setSelectedColor(matched || '');
                 }} className={`w-14 h-16 shrink-0 rounded-lg overflow-hidden border transition cursor-pointer ${activeImgIdx === idx ? 'border-zinc-950 ring-1 ring-zinc-950' : 'border-zinc-200 opacity-60 hover:opacity-100'}`}>
                   <img src={img} alt="" className="w-full h-full object-contain" />
                 </button>
@@ -250,13 +251,22 @@ setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
             {colors.length > 0 && (
               <div className="space-y-2 pt-1">
                 <span className="text-xs font-medium text-zinc-600">
-                  Pilih Warna: <strong className="text-zinc-950">{selectedColor || colors[0]}</strong>
+                  Pilih Warna: <strong className="text-zinc-950">{selectedColor || 'Belum dipilih'}</strong>
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {colors.map((c, idx) => {
-                    const active = (selectedColor || colors[0]) === c;
+                    const active = selectedColor === c;
                     return (
-                      <button key={c} type="button" onClick={() => { setSelectedColor(c); if (idx < images.length) setActiveImgIdx(idx); }} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${active ? 'border-zinc-950 bg-zinc-950 text-white' : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-400'}`}>
+                      <button key={c} type="button" onClick={() => {
+                      setSelectedColor(c);
+                      const mappedUrl = colorImagesMap[c];
+                      const mappedIdx = mappedUrl ? images.indexOf(mappedUrl) : -1;
+                      if (mappedIdx !== -1) {
+                        setActiveImgIdx(mappedIdx);
+                      } else if (idx + 1 < images.length) {
+                        setActiveImgIdx(idx + 1);
+                      }
+                    }} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${active ? 'border-zinc-950 bg-zinc-950 text-white' : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-400'}`}>
                         {c}
                       </button>
                     );
