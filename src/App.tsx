@@ -2601,7 +2601,7 @@ export default function App() {
               <p className="text-[11px] text-zinc-400">WS.STORE Official Support • Pengiriman dari Cibinong, Kab. Bogor</p>
             </div>
             <a
-              href="https://wa.me/6281295108858?text=Halo%20WS.STORE%2C%20saya%20ingin%20bertanya%20mengenai%20produk%20%2F%20pesanan."
+              href="https://wa.me/6281295108858?text=Halo%20kak%2C%20Aku%20mau%20minta%20tolong%20dong%20%F0%9F%98%8A"
               target="_blank"
               rel="noopener noreferrer"
               className="group inline-flex items-center gap-2.5 px-4 py-2 rounded-full border border-zinc-200 bg-zinc-50/80 hover:bg-zinc-950 hover:text-white hover:border-zinc-950 text-zinc-900 text-[11px] tracking-wide transition-all duration-200 shadow-2xs"
