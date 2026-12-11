@@ -1570,7 +1570,128 @@ export default function App() {
       {/* FOREGROUND CONTENT (z-10) */}
       <div className="relative z-10 min-h-screen flex flex-col">
         {/* Sticky Frosted White Navbar */}
-        <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/80 backdrop-blur-md">
+        <div className="bg-red-900 text-white text-[11px] sm:text-xs py-1.5 px-3 text-center font-medium tracking-wide">
+        🎄 HOLIDAY DROP 2026 — Gunakan kode <span className="font-bold underline decoration-amber-300">OFFICIALWS</span> untuk diskon 5% semua item
+      </div>
+      
+      {/* Holiday Snowfall & Flying Santa Overlay */}
+      <style>{`
+        @keyframes wsSnowA {
+          0% { transform: translate3d(0, -24px, 0) rotate(0deg); opacity: 0; }
+          10% { opacity: 0.95; }
+          50% { transform: translate3d(18px, 50vh, 0) rotate(180deg); }
+          90% { opacity: 0.9; }
+          100% { transform: translate3d(-12px, 105vh, 0) rotate(360deg); opacity: 0; }
+        }
+        @keyframes wsSnowB {
+          0% { transform: translate3d(0, -24px, 0) rotate(0deg); opacity: 0; }
+          10% { opacity: 0.9; }
+          50% { transform: translate3d(-20px, 50vh, 0) rotate(-180deg); }
+          90% { opacity: 0.85; }
+          100% { transform: translate3d(14px, 105vh, 0) rotate(-360deg); opacity: 0; }
+        }
+        @keyframes wsSantaFly {
+          0% { transform: translate3d(-320px, 6px, 0); opacity: 0; }
+          4% { opacity: 1; }
+          25% { transform: translate3d(24vw, -6px, 0); }
+          50% { transform: translate3d(54vw, 5px, 0); }
+          75% { transform: translate3d(84vw, -5px, 0); opacity: 1; }
+          88% { transform: translate3d(calc(100vw + 80px), 2px, 0); opacity: 0; }
+          100% { transform: translate3d(calc(100vw + 80px), 2px, 0); opacity: 0; }
+        }
+      `}</style>
+      <div className="pointer-events-none fixed inset-0 z-20 overflow-hidden" aria-hidden="true">
+        {Array.from({ length: 28 }).map((_, idx) => {
+          const left = ((idx * 37 + 11) % 98) + 1;
+          const dur = 8 + (idx % 7) * 1.4;
+          const delay = -((idx * 1.7) % 12);
+          const size = idx % 4 === 0 ? 7 : idx % 2 === 0 ? 5 : 4;
+          const anim = idx % 2 === 0 ? "wsSnowA" : "wsSnowB";
+          return idx % 5 === 0 ? (
+            <span
+              key={idx}
+              style={{
+                left: `${left}%`,
+                top: "-20px",
+                fontSize: "12px",
+                animation: `${anim} ${dur}s linear ${delay}s infinite`,
+              }}
+              className="absolute text-sky-300/80 select-none drop-shadow-[0_1px_2px_rgba(15,23,42,0.15)]"
+            >
+              ❄
+            </span>
+          ) : (
+            <span
+              key={idx}
+              style={{
+                left: `${left}%`,
+                top: "-16px",
+                width: `${size}px`,
+                height: `${size}px`,
+                animation: `${anim} ${dur}s linear ${delay}s infinite`,
+              }}
+              className="absolute rounded-full bg-white border border-sky-200/90 shadow-[0_0_6px_rgba(148,163,184,0.5)]"
+            />
+          );
+        })}
+
+        {/* Flying Santa Claus & Reindeer Sleigh */}
+        <div
+          style={{ animation: "wsSantaFly 18s linear 1.2s infinite" }}
+          className="absolute top-24 sm:top-28 left-0 drop-shadow-[0_4px_10px_rgba(15,23,42,0.14)]"
+        >
+          <svg width="265" height="74" viewBox="0 0 265 74" fill="none">
+            {/* Sparkle trail */}
+            <circle cx="10" cy="44" r="2.2" fill="#FBBF24" opacity="0.85" />
+            <circle cx="24" cy="36" r="1.6" fill="#F59E0B" opacity="0.7" />
+            <circle cx="34" cy="49" r="2.5" fill="#FCD34D" opacity="0.9" />
+            <path d="M18 26L19.5 29.5L23 31L19.5 32.5L18 36L16.5 32.5L13 31L16.5 29.5L18 26Z" fill="#F59E0B" opacity="0.85" />
+
+            {/* Gift boxes in sleigh */}
+            <rect x="49" y="27" width="12" height="11" rx="1.5" fill="#15803D" />
+            <rect x="54" y="27" width="2" height="11" fill="#FBBF24" />
+            <rect x="60" y="24" width="11" height="13" rx="1.5" fill="#B91C1C" />
+            <rect x="64.5" y="24" width="2" height="13" fill="#FFFFFF" />
+
+            {/* Santa Claus */}
+            <circle cx="81" cy="23" r="5.5" fill="#FDE68A" />
+            <path d="M76 24C76 28 86 28 86 24C85 29 77 29 76 24Z" fill="#FFFFFF" />
+            <path d="M75 19C77 13 84 12 88 16L75 19Z" fill="#DC2626" />
+            <circle cx="89" cy="16.5" r="2" fill="#FFFFFF" />
+            <rect x="74" y="27" width="14" height="12" rx="4" fill="#DC2626" />
+            <path d="M87 29L95 22" stroke="#DC2626" strokeWidth="3.5" strokeLinecap="round" />
+            <circle cx="96" cy="21" r="2.2" fill="#FFFFFF" />
+
+            {/* Sleigh Body & Runners */}
+            <path d="M44 36H96C101 36 104 40 102 45L97 53H49L44 36Z" fill="#991B1B" />
+            <path d="M44 36H98" stroke="#FBBF24" strokeWidth="2.2" strokeLinecap="round" />
+            <path d="M40 57H103C108 57 111 53 111 49" stroke="#27272A" strokeWidth="2.4" strokeLinecap="round" />
+            <path d="M56 53V57M88 53V57" stroke="#27272A" strokeWidth="2.2" />
+
+            {/* Gold Reins */}
+            <path d="M96 34C122 39 148 39 175 34" stroke="#D97706" strokeWidth="1.3" strokeDasharray="3 2" />
+            <path d="M96 36C140 43 185 41 226 33" stroke="#D97706" strokeWidth="1.3" />
+
+            {/* Back Reindeer */}
+            <g transform="translate(154, 14)">
+              <ellipse cx="22" cy="24" rx="11" ry="6" fill="#92400E" />
+              <path d="M30 21L35 12L41 14L38 19L32 24Z" fill="#92400E" />
+              <path d="M35 12L33 5M35 12L38 6M37 9L40 8" stroke="#78350F" strokeWidth="1.4" strokeLinecap="round" />
+              <path d="M14 28L10 38M19 29L18 39M28 28L32 38M31 27L37 36" stroke="#78350F" strokeWidth="2" strokeLinecap="round" />
+            </g>
+
+            {/* Lead Reindeer (Rudolph) */}
+            <g transform="translate(206, 11)">
+              <ellipse cx="22" cy="24" rx="11.5" ry="6.2" fill="#78350F" />
+              <path d="M30 21L36 11L43 13.5L39 19L32 24Z" fill="#78350F" />
+              <path d="M36 11L34 4M36 11L40 5M38 8L42 7" stroke="#451A03" strokeWidth="1.5" strokeLinecap="round" />
+              <circle cx="43.5" cy="14" r="2.3" fill="#EF4444" />
+              <path d="M14 28L9 39M19 29L17 40M28 28L33 39M31 27L38 36" stroke="#451A03" strokeWidth="2.1" strokeLinecap="round" />
+            </g>
+          </svg>
+        </div>
+      </div>
+      <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/80 backdrop-blur-md">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
             <a
               href="#top"
@@ -1744,9 +1865,7 @@ export default function App() {
                               {isSoldOut ? 'Habis' : product.category}
                             </span>
                             {!isSoldOut && origPrice && origPrice > product.price && (
-                              <span className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 px-2 py-0.5 rounded-md bg-zinc-950 text-white text-[10px] font-bold uppercase">
-                                Sale
-                              </span>
+                              <span className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 px-2 py-0.5 rounded-md bg-red-800 text-white text-[10px] font-bold uppercase">🎄 XMAS SALE</span>
                             )}
                             {images.length > 1 && (
                               <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-white/85 border border-zinc-200 text-[10px] text-zinc-700">
