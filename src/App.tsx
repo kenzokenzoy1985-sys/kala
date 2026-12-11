@@ -989,6 +989,7 @@ export default function App() {
       (promoApplied
         ? `Diskon Promo OFFICIALWS (5%): -${formatRupiah(discount)}%0A`
         : '') +
+      `Ongkir: ${formatRupiah(Math.max(0, total - (subtotal - (promoApplied ? discount : 0))))}%0A` +
       `*Total Bayar: ${formatRupiah(total)}*%0A%0A` +
       `Nama: ${customerName || '-'}%0A` +
       `Alamat Pengiriman: ${customerAddress || '-'}`;
