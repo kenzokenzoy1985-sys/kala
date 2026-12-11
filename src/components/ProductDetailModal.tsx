@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { X, ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react';
 
 const renderFormattedDescription = (raw: string) => {
@@ -122,6 +122,19 @@ export function getColorHex(name: string): string | null {
 }
 
 export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, formatRupiah }: ProductDetailModalProps) {
+  const actionSectionRef = useRef<HTMLDivElement>(null);
+  const [showOrderScrollHint, setShowOrderScrollHint] = useState(true);
+
+  useEffect(() => {
+    const el = actionSectionRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setShowOrderScrollHint(!entry.isIntersecting),
+      { threshold: 0.25 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [product?.id]);
   const [activeImgIdx, setActiveImgIdx] = useState(0);
   const [selectedSize, setSelectedSize] = useState<SizeKey>('M');
   const [selectedColor, setSelectedColor] = useState<string>('');
@@ -227,6 +240,7 @@ setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
           </div>
 
           <div className="pt-3 border-t border-zinc-100 grid grid-cols-2 gap-2.5">
+            <div ref={actionSectionRef} className="col-span-2 h-0 pointer-events-none" aria-hidden="true" />
             <button type="button" disabled={isTotalOut || activeStock <= 0} onClick={() => { onAddToCart(product, selectedSize, selectedColor || colors[0] || ''); onClose(); }} className="py-3 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-300 disabled:bg-zinc-50 disabled:text-zinc-300 text-zinc-900 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition cursor-pointer disabled:cursor-not-allowed">
               <ShoppingBag className="w-4 h-4" />
               {isTotalOut ? 'Habis' : '+ Keranjang'}
@@ -236,6 +250,20 @@ setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
             </button>
           </div>
         </div>
+          {showOrderScrollHint && (
+            <div className="sticky bottom-3 z-30 flex justify-center pointer-events-none px-4 pb-1">
+              <button
+                type="button"
+                onClick={() => actionSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })}
+                className="pointer-events-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-zinc-950/90 hover:bg-zinc-900 text-white text-[11px] font-medium tracking-wide shadow-lg backdrop-blur-md border border-white/10 transition-all cursor-pointer animate-bounce"
+              >
+                <span>Order &amp; Payment di Bawah</span>
+                <svg viewBox="0 0 20 20" className="w-3.5 h-3.5 fill-current" aria-hidden="true">
+                  <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
+                </svg>
+              </button>
+            </div>
+          )}
       </div>
     </div>
   );
