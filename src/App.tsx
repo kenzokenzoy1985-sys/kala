@@ -1606,7 +1606,7 @@ export default function App() {
         </header>
 
         {/* Main Container */}
-        <main id="top" className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 pb-20">
+        <main id="top" className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-10 sm:pt-14 pb-20">
           {/* Minimal Hero Section */}
           <section className="text-center max-w-4xl mx-auto pt-4 pb-8 sm:pt-6 sm:pb-10">
             <h1 className="font-display font-bold text-zinc-950 leading-none uppercase tracking-[0.06em] text-4xl sm:text-5xl md:text-6xl select-none">
@@ -1751,7 +1751,7 @@ export default function App() {
                                 {formatRupiah(product.price)}
                               </span>
                               {origPrice && origPrice > product.price && (
-                                <span className="text-xs text-zinc-600 font-medium line-through">
+                                <span className="text-[11px] sm:text-xs text-zinc-600 font-medium line-through">
                                   {formatRupiah(origPrice)}
                                 </span>
                               )}
@@ -1770,7 +1770,7 @@ export default function App() {
                                     setSelectedColors((p) => ({ ...p, [product.id]: c }));
                                     setSelectedProductModal(product);
                                   }}
-                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border transition ${activeColor === c ? 'border-zinc-950 bg-zinc-950 text-white' : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-400'}`}
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-medium border transition ${activeColor === c ? 'border-zinc-950 bg-zinc-950 text-white' : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-400'}`}
                                 >
                                   {c}
                                 </span>
