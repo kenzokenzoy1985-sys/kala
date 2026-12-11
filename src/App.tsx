@@ -110,6 +110,24 @@ export default function App() {
       window.location.hash === '#admin' ||
       window.location.pathname === '/admin'
   );
+  useEffect(() => {
+    try {
+      Object.keys(localStorage).forEach((k) => { if (/admin|auth-token/i.test(k)) localStorage.removeItem(k); });
+      Object.keys(sessionStorage).forEach((k) => { if (/admin|auth-token/i.test(k)) sessionStorage.removeItem(k); });
+    } catch {}
+    if (!isAdminRoute) {
+      setIsAdminLoggedIn(false);
+    }
+    const handleLeaveAdmin = () => {
+      setIsAdminLoggedIn(false);
+    };
+    window.addEventListener('beforeunload', handleLeaveAdmin);
+    window.addEventListener('pagehide', handleLeaveAdmin);
+    return () => {
+      window.removeEventListener('beforeunload', handleLeaveAdmin);
+      window.removeEventListener('pagehide', handleLeaveAdmin);
+    };
+  }, [isAdminRoute]);
 
   const [products, setProducts] = useState<Product[]>(FALLBACK_PRODUCTS);
   const [isLoadingProducts, setIsLoadingProducts] = useState<boolean>(true);
