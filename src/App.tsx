@@ -983,7 +983,7 @@ export default function App() {
       .join('%0A');
 
     const message =
-      `Halo Admin ${STORE_NAME_FIRST} ${STORE_NAME_SECOND}! Saya mau pesan:%0A%0A` +
+      `Halo%20kak%2C%20Aku%20mau%20minta%20tolong%20dong%20%F0%9F%98%8A%0A%0A` +
       `${itemLines}%0A%0A` +
       `Subtotal: ${formatRupiah(subtotal)}%0A` +
       (promoApplied
