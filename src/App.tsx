@@ -1812,9 +1812,6 @@ export default function App() {
       {/* FOREGROUND CONTENT (z-10) */}
       <div className="relative z-10 min-h-screen flex flex-col">
         {/* Sticky Frosted White Navbar */}
-        <div className="bg-red-900 text-white text-[11px] sm:text-xs py-1.5 px-3 text-center font-medium tracking-wide">
-        🎄 HOLIDAY DROP 2026 — Gunakan kode <span className="font-bold underline decoration-amber-300">OFFICIALWS</span> untuk diskon 5% semua item
-      </div>
       
       {/* Holiday Snowfall & Flying Santa Overlay */}
       <style>{`
@@ -1934,6 +1931,9 @@ export default function App() {
         </div>
       </div>
       <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/80 backdrop-blur-md">
+        <div className="bg-red-900 text-white text-[11px] sm:text-xs py-1.5 px-3 text-center font-medium tracking-wide">
+        🎄 HOLIDAY DROP 2026 — Gunakan kode <span className="font-bold underline decoration-amber-300">OFFICIALWS</span> untuk diskon 5% semua item
+      </div>
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
             <a
               href="#top"
