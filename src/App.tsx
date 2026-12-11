@@ -535,7 +535,17 @@ export default function App() {
           setVerifiedProofTotal(null);
           return;
         }
-        const dataUrl = String(reader.result || '');
+        let dataUrl = String(reader.result || '');
+        if (['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+          const maxW = 1000;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
+          dataUrl = canvas.toDataURL(file.type, 0.75);
+        }
 
         setIsScanningProof(true);
         setProofPreview('');
