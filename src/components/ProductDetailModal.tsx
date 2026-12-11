@@ -125,13 +125,11 @@ export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, fo
   const [activeImgIdx, setActiveImgIdx] = useState(0);
   const [selectedSize, setSelectedSize] = useState<SizeKey>('M');
   const [selectedColor, setSelectedColor] = useState<string>('');
-  const [showSizeChart, setShowSizeChart] = useState(false);
 
   useEffect(() => {
     if (!product) return;
     setActiveImgIdx(0);
-    setShowSizeChart(false);
-    setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
+setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
     setSelectedColor(product.colors?.[0] || '');
   }, [product]);
 
@@ -211,9 +209,7 @@ export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, fo
                   Pilih Ukuran: <strong className="text-zinc-950">{selectedSize}</strong>
                   {activeStock > 0 && <span className="text-zinc-400 ml-1.5">(Stok: {activeStock})</span>}
                 </span>
-                <button type="button" onClick={() => setShowSizeChart((v) => !v)} className="text-[11px] font-semibold text-zinc-900 underline hover:text-zinc-600 cursor-pointer">
-                  {showSizeChart ? 'Tutup Size Chart' : 'Lihat Size Chart'}
-                </button>
+                
               </div>
               <div className="grid grid-cols-4 gap-2">
                 {SIZES.map((sz) => {
@@ -226,19 +222,7 @@ export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, fo
                   );
                 })}
               </div>
-              {showSizeChart && (
-                <div className="mt-2 rounded-xl bg-zinc-50 border border-zinc-200 p-3 text-[11px]">
-                  <p className="font-semibold text-zinc-900 mb-1.5">Panduan Ukuran (cm)</p>
-                  <div className="grid grid-cols-3 text-zinc-500 border-b border-zinc-200 pb-1 mb-1 font-medium">
-                    <span>Size</span><span>Lebar Dada</span><span>Panjang</span>
-                  </div>
-                  {[['S','52 cm','68 cm'],['M','54 cm','70 cm'],['L','56 cm','72 cm'],['XL','58 cm','74 cm']].map(([s,w,l]) => (
-                    <div key={s} className="grid grid-cols-3 text-zinc-700 py-0.5">
-                      <span className="font-semibold text-zinc-950">{s}</span><span>{w}</span><span>{l}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
+              
             </div>
           </div>
 
