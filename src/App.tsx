@@ -994,8 +994,8 @@ export default function App() {
         : '') +
       `Ongkir: ${formatRupiah(Math.max(0, total - (subtotal - (promoApplied ? discount : 0))))}%0A` +
       `*Total Bayar: ${formatRupiah(total)}*%0A%0A` +
-      `Nama: ${customerName || '-'}%0A` +
-      `Alamat Pengiriman: ${customerAddress || '-'}`;
+      `Nama: ${(customerName || '').trim() || '(isi nama)'}%0A` +
+      `Alamat Pengiriman: ${(customerAddress || '').trim() || '(isi alamat lengkap + kecamatan/kota)'}`;
 
     window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${message}`, '_blank');
   setPromoInput('');
