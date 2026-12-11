@@ -86,11 +86,46 @@ export function AdminOrdersSection({ supabase, formatRupiah, onPendingCountChang
     fetchOrders();
   }, []);
 
+  const isCancelStatus = (s?: string | null) => {
+    const v = (s || '').toLowerCase();
+    return v.includes('batal') || v.includes('cancel');
+  };
+
+  const adjustStockForOrder = async (order: AdminOrder, deltaSign: 1 | -1) => {
+    if (!supabase || !Array.isArray(order.items) || order.items.length === 0) return;
+    const qtyByProd: Record<string, Record<string, number>> = {};
+    for (const rawItem of order.items as any[]) {
+      const prodId = String(rawItem?.id || rawItem?.product_id || '').trim();
+      const size = String(rawItem?.size || '').trim();
+      const qty = Number(rawItem?.quantity) || 0;
+      if (!prodId || !size || qty <= 0) continue;
+      if (!qtyByProd[prodId]) qtyByProd[prodId] = {};
+      qtyByProd[prodId][size] = (qtyByProd[prodId][size] || 0) + qty;
+    }
+    const prodIds = Object.keys(qtyByProd);
+    if (prodIds.length === 0) return;
+    const { data: prodRows, error: fetchProdErr } = await supabase
+      .from('products')
+      .select('id, stock')
+      .in('id', prodIds);
+    if (fetchProdErr || !prodRows) return;
+    for (const row of prodRows as any[]) {
+      const nextStock: Record<string, number> = { ...(row.stock || {}) };
+      for (const [sz, q] of Object.entries(qtyByProd[row.id] || {})) {
+        nextStock[sz] = Math.max(0, (Number(nextStock[sz]) || 0) + deltaSign * q);
+      }
+      await supabase.from('products').update({ stock: nextStock }).eq('id', row.id);
+    }
+  };
+
   const handleSave = async (orderId: string) => {
     if (!supabase || !drafts[orderId]) return;
     setSavingId(orderId);
     try {
       const d = drafts[orderId];
+      const prevOrder = orders.find((o) => o.id === orderId);
+      const wasCancelled = isCancelStatus(prevOrder?.status);
+      const nowCancelled = isCancelStatus(d.status);
       const { error } = await supabase
         .from('orders')
         .update({
@@ -101,6 +136,9 @@ export function AdminOrdersSection({ supabase, formatRupiah, onPendingCountChang
         })
         .eq('id', orderId);
       if (error) throw error;
+      if (prevOrder && wasCancelled !== nowCancelled) {
+        await adjustStockForOrder(prevOrder, nowCancelled ? 1 : -1);
+      }
       setOrders((prev) => {
         const next = prev.map((o) => (o.id === orderId ? { ...o, ...d } : o));
         syncPendingCount(next);
@@ -141,6 +179,9 @@ export function AdminOrdersSection({ supabase, formatRupiah, onPendingCountChang
     try {
       const { error } = await supabase.from('orders').delete().eq('id', order.id);
       if (error) throw error;
+      if (!isCancelStatus(order.status)) {
+        await adjustStockForOrder(order, 1);
+      }
       setOrders((prev) => {
         const next = prev.filter((o) => o.id !== order.id);
         syncPendingCount(next);
