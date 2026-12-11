@@ -711,6 +711,16 @@ export default function App() {
 
   const handleOpenQris = () => {
     if (!selectedDest || !selectedShipping) { alert('Pilih kecamatan / kelurahan tujuan pengiriman terlebih dahulu.'); return; }
+    if (!customerAddress.trim() || customerAddress.trim().length < 8) {
+      alert('Isi detail alamat lengkap pengiriman (nama jalan, nomor rumah / RT RW / patokan) minimal 8 karakter.');
+      return;
+    }
+    const isJaboDest = /(JAKARTA|BOGOR|DEPOK|TANGERANG|BEKASI)/i.test(`${selectedDest.city_name} ${selectedDest.label}`);
+    const nonJaboCities = /\b(BANDUNG|CIMAHI|SUMEDANG|GARUT|TASIKMALAYA|CIREBON|SUKABUMI|CIANJUR|KARAWANG|PURWAKARTA|SUBANG|INDRAMAYU|MAJALENGKA|KUNINGAN|SERANG|CILEGON|PANDEGLANG|LEBAK|SEMARANG|SOLO|SURAKARTA|YOGYAKARTA|JOGJA|SLEMAN|BANTUL|MAGELANG|TEGAL|PEKALONGAN|PURWOKERTO|CILACAP|SURABAYA|MALANG|SIDOARJO|GRESIK|MOJOKERTO|KEDIRI|BLITAR|JEMBER|BANYUWANGI|MADIUN|PASURUAN|PROBOLINGGO|DENPASAR|BALI|BADUNG|GIANYAR|MATARAM|LOMBOK|MEDAN|BINJAI|DELI SERDANG|PEMATANGSIANTAR|PADANG|BUKITTINGGI|PEKANBARU|DUMAI|BATAM|TANJUNGPINANG|PALEMBANG|JAMBI|BENGKULU|LAMPUNG|BANDAR LAMPUNG|PONTIANAK|SINGKAWANG|BANJARMASIN|BANJARBARU|BALIKPAPAN|SAMARINDA|PALANGKARAYA|TARAKAN|MAKASSAR|GOWA|MANADO|BITUNG|PALU|KENDARI|GORONTALO|AMBON|TERNATE|JAYAPURA|SORONG|MANOKWARI)\b/i;
+    if (isJaboDest && nonJaboCities.test(customerAddress)) {
+      alert('Detail alamat lengkap tidak sesuai dengan wilayah tujuan Jabodetabek. Silakan klik "Ganti Wilayah" dan pilih kota/kecamatan tujuan yang sesuai.');
+      return;
+    }
     if (selectedCart.length === 0) {
       alert('Pilih minimal 1 barang di keranjang untuk di-checkout.');
       return;
@@ -2282,29 +2292,44 @@ export default function App() {
                 </div>
                 <input type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Nama penerima..." className="w-full bg-zinc-50 border border-zinc-200 focus:border-zinc-900 rounded-xl px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none" />
                 <input type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="No. HP / WhatsApp penerima..." className="w-full bg-zinc-50 border border-zinc-200 focus:border-zinc-900 rounded-xl px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none" />
-                <input type="text" value={customerAddress} onChange={(e) => setCustomerAddress(e.target.value)} placeholder="Alamat lengkap pengiriman..." className="w-full bg-zinc-50 border border-zinc-200 focus:border-zinc-900 rounded-xl px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none" />
-                <div className="space-y-1.5 pt-0.5">
+                <div className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-2.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-zinc-900">Alamat Pengiriman</span>
+                    {selectedDest && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedDest(null);
+                          setDestQuery('');
+                        }}
+                        className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                      >
+                        Ganti Wilayah
+                      </button>
+                    )}
+                  </div>
+
                   {!selectedDest ? (
                     <div className="relative">
                       <input
                         type="text"
                         value={destQuery}
                         onChange={(e) => setDestQuery(e.target.value)}
-                        placeholder="Ketik Kecamatan / Kelurahan / Kode Pos tujuan..."
-                        className="w-full bg-zinc-50 border border-zinc-200 focus:border-zinc-900 rounded-xl px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none"
+                        placeholder="1. Ketik Kecamatan / Kota / Kode Pos tujuan dulu..."
+                        className="w-full bg-white border border-zinc-200 focus:border-zinc-900 rounded-xl px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none"
                       />
                       {isSearchingDest && (
                         <span className="absolute right-3 top-2 text-[11px] text-zinc-400">Mencari...</span>
                       )}
                       {destResults.length > 0 && (
-                        <div className="mt-1 max-h-40 overflow-y-auto rounded-xl border border-zinc-200 bg-white shadow-lg divide-y divide-zinc-100">
+                        <div className="mt-1.5 max-h-44 overflow-y-auto rounded-xl border border-zinc-200 bg-white shadow-lg divide-y divide-zinc-100">
                           {destResults.some((x) => x.id <= -100 && x.id >= -600) && !forceRemoteSearch && (
                             <button
                               type="button"
                               onClick={() => setForceRemoteSearch(true)}
                               className="w-full text-left px-3 py-1.5 bg-zinc-50 hover:bg-zinc-100 text-[10px] font-semibold text-zinc-600 flex items-center justify-between cursor-pointer"
                             >
-                              <span>Area Jabodetabek Flat Rp 10.000 (0 kuota)</span>
+                              <span>Area Jabodetabek Flat Rp 10.000</span>
                               <span className="underline text-zinc-900">Cari luar Jabodetabek →</span>
                             </button>
                           )}
@@ -2332,25 +2357,22 @@ export default function App() {
                           })}
                         </div>
                       )}
+                      <p className="text-[10px] text-zinc-400 mt-1 px-0.5">Pilih wilayah tujuan terlebih dahulu untuk mengisi detail jalan & menghitung ongkir otomatis.</p>
                     </div>
                   ) : (
-                    <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 space-y-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">Tujuan Pengiriman</p>
-                          <p className="text-[11px] font-medium text-zinc-900 leading-snug">{selectedDest.label}</p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedDest(null);
-                            setDestQuery('');
-                          }}
-                          className="text-[11px] font-semibold text-red-600 hover:underline shrink-0 cursor-pointer"
-                        >
-                          Ganti
-                        </button>
+                    <div className="space-y-2">
+                      <div className="rounded-lg bg-white border border-zinc-200 px-2.5 py-1.5">
+                        <p className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">Wilayah Tujuan Terkunci</p>
+                        <p className="text-[11px] font-semibold text-zinc-900 leading-snug">{selectedDest.label}</p>
                       </div>
+
+                      <textarea
+                        rows={2}
+                        value={customerAddress}
+                        onChange={(e) => setCustomerAddress(e.target.value)}
+                        placeholder={`Detail jalan, no. rumah, RT/RW, patokan di ${selectedDest.district_name || selectedDest.city_name}...`}
+                        className="w-full bg-white border border-zinc-200 focus:border-zinc-900 rounded-xl px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none resize-none"
+                      />
 
                       {isLoadingShipping && (
                         <p className="text-[11px] text-zinc-500">Menghitung ongkir dari Cibinong...</p>
