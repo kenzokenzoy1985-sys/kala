@@ -774,7 +774,7 @@ export default function App() {
               <div>
                 <h1 className="font-bold text-lg">Admin Dashboard</h1>
                 <p className="text-xs text-neutral-400">
-                  <span className="relative inline-block"><svg viewBox="0 0 32 24" className="w-5 h-4 -top-2.5 -left-2 absolute -rotate-12 pointer-events-none drop-shadow-sm" fill="none"><path d="M5 17C7 8 16 3 26 7C21 10 19 14 19 17H5Z" fill="#DC2626" /><rect x="3" y="15.5" width="18" height="4" rx="2" fill="#FFFFFF" stroke="#E4E4E7" strokeWidth="0.8" /><circle cx="27" cy="7.5" r="2.6" fill="#FFFFFF" stroke="#E4E4E7" strokeWidth="0.8" /></svg>{STORE_NAME_FIRST}</span>.{STORE_NAME_SECOND}
+                  {STORE_NAME_FIRST}.{STORE_NAME_SECOND}
                 </p>
               </div>
             </div>
@@ -1700,7 +1700,7 @@ export default function App() {
             >
               <span className="w-2 h-2 rounded-full bg-zinc-950 group-hover:scale-125 transition-transform" />
               <span className="font-display font-bold text-lg sm:text-xl tracking-tight text-zinc-950">
-                {STORE_NAME_FIRST}.{STORE_NAME_SECOND}
+                <span className="relative inline-block"><svg viewBox="0 0 32 24" className="w-5 h-4 -top-2.5 -left-2 absolute -rotate-12 pointer-events-none drop-shadow-sm" fill="none"><path d="M5 17C7 8 16 3 26 7C21 10 19 14 19 17H5Z" fill="#DC2626" /><rect x="3" y="15.5" width="18" height="4" rx="2" fill="#FFFFFF" stroke="#E4E4E7" strokeWidth="0.8" /><circle cx="27" cy="7.5" r="2.6" fill="#FFFFFF" stroke="#E4E4E7" strokeWidth="0.8" /></svg>{STORE_NAME_FIRST}</span>.{STORE_NAME_SECOND}
               </span>
             </a>
 
