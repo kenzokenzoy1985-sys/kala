@@ -123,6 +123,35 @@ export default function App() {
   }, [isCartOpen]);
   const [customerName, setCustomerName] = useState<string>('');
   const [customerAddress, setCustomerAddress] = useState<string>('');
+  const [destQuery, setDestQuery] = useState('');
+  const [destResults, setDestResults] = useState<Array<{ id: number; label: string; city_name: string; district_name: string; subdistrict_name: string; province_name: string; zip_code: string }>>([]);
+  const [selectedDest, setSelectedDest] = useState<{ id: number; label: string; city_name: string; district_name: string; subdistrict_name: string; province_name: string; zip_code: string } | null>(null);
+  const [isSearchingDest, setIsSearchingDest] = useState(false);
+  const [shippingOptions, setShippingOptions] = useState<Array<{ courier: string; service: string; description: string; cost: number; etd: string; isJabodetabek?: boolean }>>([]);
+  const [selectedShipping, setSelectedShipping] = useState<{ courier: string; service: string; description: string; cost: number; etd: string; isJabodetabek?: boolean } | null>(null);
+  const [isLoadingShipping, setIsLoadingShipping] = useState(false);
+  const [shippingError, setShippingError] = useState('');
+
+  useEffect(() => {
+    const q = destQuery.trim();
+    if (selectedDest || q.length < 3) {
+      setDestResults([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setIsSearchingDest(true);
+      try {
+        const res = await fetch(`/api/ongkir?action=search&q=${encodeURIComponent(q)}`);
+        const json = await res.json();
+        setDestResults(Array.isArray(json.data) ? json.data : []);
+      } catch {
+        setDestResults([]);
+      } finally {
+        setIsSearchingDest(false);
+      }
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [destQuery, selectedDest]);
   const [customerPhone, setCustomerPhone] = useState<string>('');
   const [selectedColors, setSelectedColors] = useState<Record<string, string>>({});
   const [newColors, setNewColors] = useState<string>('');
@@ -600,6 +629,7 @@ export default function App() {
   };
 
   const handleOpenQris = () => {
+    if (!selectedDest || !selectedShipping) { alert('Pilih kecamatan / kelurahan tujuan pengiriman terlebih dahulu.'); return; }
     if (selectedCart.length === 0) {
       alert('Pilih minimal 1 barang di keranjang untuk di-checkout.');
       return;
@@ -645,10 +675,10 @@ export default function App() {
       localStorage.setItem('ws_last_order_ts', String(Date.now()));
       await supabase.from('orders').insert([{
           order_code: orderCode,
-          shipping_estimate: 'Estimasi dikirim dalam 1x24 jam setelah konfirmasi',
+          shipping_estimate: selectedShipping ? `${selectedShipping.courier} ${selectedShipping.service} (${formatRupiah(selectedShipping.cost)} • Est. ${selectedShipping.etd})` : 'Estimasi dikirim dalam 1x24 jam setelah konfirmasi',
           customer_name: customerName.trim(),
           customer_phone: customerPhone.trim(),
-          customer_address: customerAddress.trim(),
+          customer_address: selectedDest ? `${customerAddress.trim()} — ${selectedDest.label}` : customerAddress.trim(),
           items: orderItems,
           subtotal,
           discount: promoApplied ? discount : 0,
@@ -711,7 +741,73 @@ export default function App() {
     0
   );
   const discount = promoApplied ? Math.round(subtotal * 0.05) : 0;
-  const total = subtotal - discount;
+  const totalCartWeight = Math.max(1000, Math.ceil((selectedCart.reduce((sum, item) => sum + item.quantity, 0) * 300) / 1000) * 1000);
+  const shippingCost = selectedShipping ? selectedShipping.cost : 0;
+  const total = (subtotal - discount) + shippingCost;
+
+  useEffect(() => {
+    if (!selectedDest) {
+      setShippingOptions([]);
+      setSelectedShipping(null);
+      setShippingError('');
+      return;
+    }
+    const isJabo = /(JAKARTA|BOGOR|DEPOK|TANGERANG|BEKASI)/i.test(`${selectedDest.city_name} ${selectedDest.label}`);
+    if (isJabo) {
+      const flatOpt = [{
+        courier: 'JABODETABEK',
+        service: 'Flat Rate',
+        description: 'Reguler Jabodetabek (JNE / J&T / SiCepat)',
+        cost: 10000,
+        etd: '1-2 hari',
+        isJabodetabek: true,
+      }];
+      setShippingOptions(flatOpt);
+      setSelectedShipping(flatOpt[0]);
+      setShippingError('');
+      return;
+    }
+    const cacheKey = `${selectedDest.id}_${totalCartWeight}`;
+    try {
+      const saved = JSON.parse(localStorage.getItem('ws_ongkir_cache_v1') || '{}');
+      if (Array.isArray(saved[cacheKey]) && saved[cacheKey].length > 0) {
+        setShippingOptions(saved[cacheKey]);
+        setSelectedShipping(saved[cacheKey][0]);
+        setShippingError('');
+        return;
+      }
+    } catch {}
+
+    let cancelled = false;
+    setIsLoadingShipping(true);
+    setShippingError('');
+    fetch(`/api/ongkir?action=cost&destination=${selectedDest.id}&weight=${totalCartWeight}&city=${encodeURIComponent(selectedDest.city_name || selectedDest.label)}`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (cancelled) return;
+        const opts = Array.isArray(json.data) ? json.data : [];
+        if (opts.length === 0) {
+          setShippingOptions([]);
+          setSelectedShipping(null);
+          setShippingError(json.error || 'Tarif kurir tidak tersedia untuk area ini.');
+        } else {
+          setShippingOptions(opts);
+          setSelectedShipping(opts[0]);
+          try {
+            const saved = JSON.parse(localStorage.getItem('ws_ongkir_cache_v1') || '{}');
+            saved[cacheKey] = opts;
+            localStorage.setItem('ws_ongkir_cache_v1', JSON.stringify(saved));
+          } catch {}
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setShippingError('Gagal menghitung ongkir. Coba pilih ulang kecamatan.');
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingShipping(false);
+      });
+    return () => { cancelled = true; };
+  }, [selectedDest, totalCartWeight]);
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   const handleCheckoutWhatsApp = async () => {
@@ -2075,8 +2171,103 @@ export default function App() {
                 <input type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Nama penerima..." className="w-full bg-zinc-50 border border-zinc-200 focus:border-zinc-900 rounded-xl px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none" />
                 <input type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="No. HP / WhatsApp penerima..." className="w-full bg-zinc-50 border border-zinc-200 focus:border-zinc-900 rounded-xl px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none" />
                 <input type="text" value={customerAddress} onChange={(e) => setCustomerAddress(e.target.value)} placeholder="Alamat lengkap pengiriman..." className="w-full bg-zinc-50 border border-zinc-200 focus:border-zinc-900 rounded-xl px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none" />
+                <div className="space-y-1.5 pt-0.5">
+                  {!selectedDest ? (
+                    <div className="relative">
+                      <input
+                        type="text"
+                        value={destQuery}
+                        onChange={(e) => setDestQuery(e.target.value)}
+                        placeholder="Ketik Kecamatan / Kelurahan / Kode Pos tujuan..."
+                        className="w-full bg-zinc-50 border border-zinc-200 focus:border-zinc-900 rounded-xl px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none"
+                      />
+                      {isSearchingDest && (
+                        <span className="absolute right-3 top-2 text-[11px] text-zinc-400">Mencari...</span>
+                      )}
+                      {destResults.length > 0 && (
+                        <div className="mt-1 max-h-40 overflow-y-auto rounded-xl border border-zinc-200 bg-white shadow-lg divide-y divide-zinc-100">
+                          {destResults.map((d) => {
+                            const jabo = /(JAKARTA|BOGOR|DEPOK|TANGERANG|BEKASI)/i.test(`${d.city_name} ${d.label}`);
+                            return (
+                              <button
+                                key={d.id}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedDest(d);
+                                  setDestQuery(d.label);
+                                  setDestResults([]);
+                                }}
+                                className="w-full text-left px-3 py-2 hover:bg-zinc-50 transition flex items-start justify-between gap-2 cursor-pointer"
+                              >
+                                <span className="text-[11px] text-zinc-800 leading-snug">{d.label}</span>
+                                {jabo && (
+                                  <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    Flat 10rb
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">Tujuan Pengiriman</p>
+                          <p className="text-[11px] font-medium text-zinc-900 leading-snug">{selectedDest.label}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedDest(null);
+                            setDestQuery('');
+                          }}
+                          className="text-[11px] font-semibold text-red-600 hover:underline shrink-0 cursor-pointer"
+                        >
+                          Ganti
+                        </button>
+                      </div>
+
+                      {isLoadingShipping && (
+                        <p className="text-[11px] text-zinc-500">Menghitung ongkir dari Cibinong...</p>
+                      )}
+                      {shippingError && (
+                        <p className="text-[11px] text-red-600">{shippingError}</p>
+                      )}
+                      {shippingOptions.length > 0 && (
+                        <div className="grid grid-cols-1 gap-1.5 pt-0.5">
+                          {shippingOptions.map((opt, idx) => {
+                            const active = selectedShipping?.courier === opt.courier && selectedShipping?.service === opt.service;
+                            return (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={() => setSelectedShipping(opt)}
+                                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-left transition cursor-pointer ${active ? 'border-zinc-950 bg-white shadow-xs' : 'border-zinc-200 bg-zinc-100/70 hover:bg-white'}`}
+                              >
+                                <div>
+                                  <p className="text-[11px] font-bold text-zinc-900">
+                                    {opt.courier} {opt.service}
+                                  </p>
+                                  <p className="text-[10px] text-zinc-500">Est. {opt.etd}</p>
+                                </div>
+                                <span className="text-xs font-bold text-zinc-950">{formatRupiah(opt.cost)}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
                 <div className="space-y-1.5 pt-1 text-xs">
                   <div className="flex justify-between text-zinc-500"><span>Subtotal</span><span className="text-zinc-900 font-medium">{formatRupiah(subtotal)}</span></div>
+                  <div className="flex justify-between text-zinc-500">
+                    <span>Ongkir {selectedShipping ? `(${selectedShipping.courier} ${selectedShipping.service})` : ''}</span>
+                    <span className="text-zinc-900 font-medium">{selectedShipping ? formatRupiah(shippingCost) : 'Pilih tujuan'}</span>
+                  </div>
 {promoApplied && <div className="flex justify-between text-emerald-700 font-medium"><span>Diskon OFFICIALWS (5%)</span><span>-{formatRupiah(discount)}</span></div>}
                   <div className="flex justify-between text-sm font-bold text-zinc-950 pt-1.5 border-t border-zinc-200"><span>Total Bayar</span><span className="font-display text-base">{formatRupiah(total)}</span></div>
                 </div>
