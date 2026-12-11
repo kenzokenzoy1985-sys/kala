@@ -123,6 +123,8 @@ export default function App() {
   }, [isCartOpen]);
   const [customerName, setCustomerName] = useState<string>('');
   const [customerAddress, setCustomerAddress] = useState<string>('');
+  const [paymentMethod, setPaymentMethod] = useState<'qris' | 'bca' | null>(null);
+  const [copiedRek, setCopiedRek] = useState(false);
   const [destQuery, setDestQuery] = useState('');
   const [destResults, setDestResults] = useState<Array<{ id: number; label: string; city_name: string; district_name: string; subdistrict_name: string; province_name: string; zip_code: string }>>([]);
   const [selectedDest, setSelectedDest] = useState<{ id: number; label: string; city_name: string; district_name: string; subdistrict_name: string; province_name: string; zip_code: string } | null>(null);
@@ -156,6 +158,7 @@ export default function App() {
   const [selectedColors, setSelectedColors] = useState<Record<string, string>>({});
   const [newColors, setNewColors] = useState<string>('');
   const [isQrisOpen, setIsQrisOpen] = useState<boolean>(false);
+  useEffect(() => { if (isQrisOpen) setPaymentMethod(null); }, [isQrisOpen]);
   const [proofPreview, setProofPreview] = useState<string>('');
   const [isScanningProof, setIsScanningProof] = useState(false);
   const [verifiedProofTotal, setVerifiedProofTotal] = useState<number | null>(null);
@@ -2333,12 +2336,70 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-3 flex flex-col items-center">
-                  <img src="/qris.png" alt="QRIS WS.STORE" className="w-full max-w-[260px] rounded-lg object-contain bg-white p-2 border border-zinc-100" />
-                  <p className="text-[11px] text-zinc-500 mt-2 text-center">Scan kode di atas pakai aplikasi bank atau e-wallet apa saja</p>
-                  <a href="/qris.png" download="QRIS-WS-STORE.png" className="mt-2.5 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-[11px] font-semibold transition">
-                    <Download className="w-3.5 h-3.5" /> Simpan Gambar QRIS
-                  </a>
+                <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod((prev) => (prev === 'qris' ? null : 'qris'))}
+                      className={`px-3 py-2 rounded-xl border text-left transition cursor-pointer flex items-center justify-between ${paymentMethod === 'qris' ? 'border-zinc-950 bg-zinc-950 text-white' : 'border-zinc-200 bg-zinc-50 hover:border-zinc-400 text-zinc-900'}`}
+                    >
+                      <div>
+                        <p className="text-xs font-bold leading-tight">QRIS</p>
+                        <p className={`text-[10px] ${paymentMethod === 'qris' ? 'text-zinc-300' : 'text-zinc-500'}`}>All Bank / E-Wallet</p>
+                      </div>
+                      <span className="text-[10px] font-semibold">{paymentMethod === 'qris' ? 'Tutup' : 'Pilih'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod((prev) => (prev === 'bca' ? null : 'bca'))}
+                      className={`px-3 py-2 rounded-xl border text-left transition cursor-pointer flex items-center justify-between ${paymentMethod === 'bca' ? 'border-zinc-950 bg-zinc-950 text-white' : 'border-zinc-200 bg-zinc-50 hover:border-zinc-400 text-zinc-900'}`}
+                    >
+                      <div>
+                        <p className="text-xs font-bold leading-tight">Transfer BCA</p>
+                        <p className={`text-[10px] ${paymentMethod === 'bca' ? 'text-zinc-300' : 'text-zinc-500'}`}>a.n. Agnes Lestary</p>
+                      </div>
+                      <span className="text-[10px] font-semibold">{paymentMethod === 'bca' ? 'Tutup' : 'Pilih'}</span>
+                    </button>
+                  </div>
+
+                  {!paymentMethod && (
+                    <p className="text-[11px] text-zinc-400 text-center py-1">Ketuk QRIS atau Transfer BCA di atas untuk menampilkan detail pembayaran</p>
+                  )}
+
+                  {paymentMethod === 'qris' && (
+                    <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-3 flex flex-col items-center">
+                      <img src="/qris.png" alt="QRIS WS.STORE" className="w-full max-w-[240px] rounded-lg object-contain bg-white p-2 border border-zinc-100" />
+                      <p className="text-[11px] text-zinc-500 mt-2 text-center">Scan kode di atas pakai aplikasi bank atau e-wallet apa saja</p>
+                      <a href="/qris.png" download="QRIS-WS-STORE.png" className="mt-2.5 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-[11px] font-semibold transition">
+                        <Download className="w-3.5 h-3.5" /> Simpan Gambar QRIS
+                      </a>
+                    </div>
+                  )}
+
+                  {paymentMethod === 'bca' && (
+                    <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Bank Central Asia (BCA)</p>
+                          <p className="font-display text-base font-bold tracking-wide text-zinc-950">4040622727</p>
+                          <p className="text-xs font-medium text-zinc-700">a.n. Agnes Lestary</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText('4040622727');
+                            setCopiedRek(true);
+                            setTimeout(() => setCopiedRek(false), 1800);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-zinc-200 hover:border-zinc-400 text-[11px] font-semibold text-zinc-800 transition cursor-pointer shrink-0"
+                        >
+                          {copiedRek ? <><Check className="w-3.5 h-3.5 text-emerald-600" /> Tersalin</> : <><Copy className="w-3.5 h-3.5" /> Salin Rek</>}
+                        </button>
+                      </div>
+                      <p className="text-[11px] text-zinc-500 border-t border-zinc-200/80 pt-1.5">Transfer sesuai nominal total di atas, lalu upload bukti transfer di bawah.</p>
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-2">
