@@ -1,6 +1,82 @@
 import { useState, useEffect } from 'react';
 import { X, ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react';
 
+const renderFormattedDescription = (raw: string) => {
+  if (!raw) return null;
+  const specRegex = /(?:^|[\s.;,])((?:Karakter bahan|Model|Motif|Aksen|Bahan|Material|Kualitas|Detail|Fitur|Potongan|Fitting|Fit|Kerah|Lengan|Warna|Catatan|Note|Perawatan)\s*:)/gi;
+  const sizeRegex = /(?:^|[\s.;,|])((?:XS|S|M|L|XL|XXL|XXXL|2XL|3XL|All Size|One Size)\s*:)/g;
+
+  const normalized = raw
+    .replace(/\r\n/g, "\n")
+    .replace(specRegex, (m, label) => (m.startsWith("\n") ? label : "\n" + label))
+    .replace(sizeRegex, (m, label) => (m.startsWith("\n") ? label : "\n" + label));
+
+  const lines = normalized.split("\n").map(l => l.trim()).filter(Boolean);
+  const blocks: Array<{ type: "text" | "spec" | "bullet"; label?: string; text: string }> = [];
+  const sizes: Array<{ size: string; detail: string }> = [];
+
+  for (const line of lines) {
+    const sizeMatch = line.match(/^(XS|S|M|L|XL|XXL|XXXL|2XL|3XL|All Size|One Size)\s*:\s*(.+)$/i);
+    if (sizeMatch) {
+      sizes.push({ size: sizeMatch[1].toUpperCase(), detail: sizeMatch[2] });
+      continue;
+    }
+    const specMatch = line.match(/^([A-Za-z][A-Za-z0-9\s/&-]{1,26})\s*:\s*(.+)$/);
+    if (specMatch && !line.toLowerCase().startsWith("http")) {
+      blocks.push({ type: "spec", label: specMatch[1].trim(), text: specMatch[2].trim() });
+      continue;
+    }
+    if (/^[-•*]\s+/.test(line)) {
+      blocks.push({ type: "bullet", text: line.replace(/^[-•*]\s+/, "") });
+      continue;
+    }
+    blocks.push({ type: "text", text: line });
+  }
+
+  return (
+    <span className="block space-y-2.5 leading-relaxed">
+      {blocks.map((b, idx) => {
+        if (b.type === "spec") {
+          return (
+            <span key={idx} className="flex items-start gap-2">
+              <span className="mt-2 w-1 h-1 rounded-full bg-zinc-400 shrink-0" />
+              <span>
+                <strong className="font-semibold text-zinc-900">{b.label}:</strong> {b.text}
+              </span>
+            </span>
+          );
+        }
+        if (b.type === "bullet") {
+          return (
+            <span key={idx} className="flex items-start gap-2">
+              <span className="mt-2 w-1 h-1 rounded-full bg-zinc-400 shrink-0" />
+              <span>{b.text}</span>
+            </span>
+          );
+        }
+        return (
+          <span key={idx} className="block whitespace-pre-line">
+            {b.text}
+          </span>
+        );
+      })}
+      {sizes.length > 0 && (
+        <span className="block rounded-xl bg-zinc-50 border border-zinc-200/80 p-2.5 space-y-1.5 mt-2">
+          <span className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+            Detail Ukuran
+          </span>
+          {sizes.map((s, idx) => (
+            <span key={idx} className="flex items-baseline gap-2 text-xs">
+              <span className="inline-block min-w-[2.25rem] font-bold text-zinc-900">{s.size}</span>
+              <span className="text-zinc-600">{s.detail}</span>
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+};
+
 export type SizeKey = 'S' | 'M' | 'L' | 'XL';
 export const SIZES: SizeKey[] = ['S', 'M', 'L', 'XL'];
 export type StockMap = Record<SizeKey, number>;
@@ -109,7 +185,7 @@ export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, fo
                 {origPrice && origPrice > product.price && <span className="text-sm text-zinc-600 font-medium line-through">{formatRupiah(origPrice)}</span>}
               </div>
             </div>
-            {product.description && <p className="text-xs sm:text-sm text-zinc-600 leading-relaxed border-t border-zinc-100 pt-3">{product.description}</p>}
+            {product.description && <p className="text-xs sm:text-sm text-zinc-600 leading-relaxed border-t border-zinc-100 pt-3">{renderFormattedDescription(product.description || "")}</p>}
 
             {colors.length > 0 && (
               <div className="space-y-2 pt-1">
