@@ -156,10 +156,11 @@ setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-3 sm:p-5" onClick={onClose}>
-      <div className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white border border-zinc-200 text-zinc-950 shadow-2xl grid grid-cols-1 md:grid-cols-2" onClick={(e) => e.stopPropagation()}>
-        <button onClick={onClose} aria-label="Tutup" className="absolute top-3.5 right-3.5 z-20 w-9 h-9 rounded-full bg-white/90 border border-zinc-200 text-zinc-600 hover:text-zinc-950 hover:border-zinc-400 flex items-center justify-center transition cursor-pointer shadow-xs">
+      <div className="relative w-full max-w-3xl" onClick={(e) => e.stopPropagation()}>
+        <button type="button" onClick={onClose} aria-label="Tutup" className="absolute top-3.5 right-3.5 z-40 w-9 h-9 rounded-full bg-white/95 backdrop-blur-sm border border-zinc-200 text-zinc-700 hover:text-zinc-950 hover:border-zinc-400 flex items-center justify-center transition cursor-pointer shadow-sm">
           <X className="w-4 h-4" />
         </button>
+        <div className="w-full max-h-[90vh] overflow-y-auto rounded-2xl bg-white border border-zinc-200 text-zinc-950 shadow-2xl grid grid-cols-1 md:grid-cols-2">
 
         <div className="bg-zinc-50 p-4 sm:p-5 flex flex-col justify-between border-b md:border-b-0 md:border-r border-zinc-200">
           <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-zinc-100 border border-zinc-200">
@@ -276,6 +277,7 @@ setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
               </button>
             </div>
           )}
+      </div>
       </div>
     </div>
   );
