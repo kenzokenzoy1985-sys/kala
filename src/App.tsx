@@ -1746,8 +1746,8 @@ export default function App() {
                             <h3 className="font-semibold text-xs sm:text-[15px] text-zinc-900 leading-snug mb-1 group-hover:text-black transition-colors line-clamp-1">
                               {product.name}
                             </h3>
-                            <div className="flex items-baseline gap-2">
-                              <span className="font-display font-bold text-sm sm:text-base text-zinc-950">
+                            <div className="flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2">
+                              <span className="font-display font-bold text-[15px] sm:text-base text-zinc-950">
                                 {formatRupiah(product.price)}
                               </span>
                               {origPrice && origPrice > product.price && (
