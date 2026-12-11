@@ -255,6 +255,7 @@ export default function App() {
   const [customerPhone, setCustomerPhone] = useState<string>('');
   const [selectedColors, setSelectedColors] = useState<Record<string, string>>({});
   const [newColors, setNewColors] = useState<string>('');
+  const [newPhotoColors, setNewPhotoColors] = useState<Record<number, string>>({});
   const [isQrisOpen, setIsQrisOpen] = useState<boolean>(false);
   useEffect(() => { if (isQrisOpen) setPaymentMethod(null); }, [isQrisOpen]);
   const [proofPreview, setProofPreview] = useState<string>('');
@@ -485,6 +486,11 @@ export default function App() {
           description: newDescription,
           stock: newStock,
           colors: newColors.split(',').map((c) => c.trim()).filter(Boolean),
+        color_images: Object.entries(newPhotoColors).reduce((acc, [idxStr, col]) => {
+          const url = uploadedUrls[Number(idxStr)];
+          if (col && url) acc[col] = url;
+          return acc;
+        }, {} as Record<string, string>),
         },
       ]);
 
@@ -496,6 +502,7 @@ export default function App() {
       setNewTag('');
       setNewDescription('');
       setNewColors('');
+      setNewPhotoColors({});
       setNewStock({ S: 5, M: 10, L: 10, XL: 5 });
       setImageFiles([]);
       setImagePreviews([]);

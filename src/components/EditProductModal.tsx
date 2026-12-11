@@ -15,6 +15,7 @@ export function EditProductModal({ product, onClose, supabase, onUpdated }: Edit
   const [originalPrice, setOriginalPrice] = useState('');
   const [tag, setTag] = useState('');
   const [colors, setColors] = useState('');
+  const [photoColorMap, setPhotoColorMap] = useState<Record<string, string>>({});
   const [description, setDescription] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -26,6 +27,7 @@ export function EditProductModal({ product, onClose, supabase, onUpdated }: Edit
     setOriginalPrice(orig ? String(orig) : '');
     setTag(product.tag || '');
     setColors((product.colors || []).join(', '));
+    setPhotoColorMap((product as any).color_images || (product as any).colorImages || {});
     setDescription(product.description || '');
   }, [product]);
 
@@ -41,6 +43,10 @@ export function EditProductModal({ product, onClose, supabase, onUpdated }: Edit
     setSaving(true);
     try {
       const parsedColors = colors.split(',').map((c) => c.trim()).filter(Boolean);
+      const cleanedColorImages: Record<string, string> = {};
+      Object.entries(photoColorMap).forEach(([colorKey, url]) => {
+        if (colorKey && url && parsedColors.includes(colorKey)) cleanedColorImages[colorKey] = url;
+      });
       const numPrice = Number(price);
       const numOrig = originalPrice ? Number(originalPrice) : null;
       const { error } = await supabase
@@ -51,6 +57,7 @@ export function EditProductModal({ product, onClose, supabase, onUpdated }: Edit
           original_price: numOrig,
           tag: tag.trim() || null,
           colors: parsedColors,
+          color_images: cleanedColorImages,
           description: description.trim(),
         })
         .eq('id', product.id);

@@ -187,10 +187,9 @@ setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
 
 
   const colorImagesMap: Record<string, string> = (product as any).colorImages || (product as any).color_images || {};
-  const hasExplicitColorMap = Object.keys(colorImagesMap).length > 0;
   const activeImgUrl = images[activeImgIdx] || images[0] || '';
   const colorFromUrl = Object.entries(colorImagesMap).find(([, url]) => url === activeImgUrl)?.[0];
-  const activePhotoColor = colorFromUrl || (!hasExplicitColorMap && activeImgIdx > 0 ? (colors[activeImgIdx - 1] || '') : '');
+  const activePhotoColor = colorFromUrl || '';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-3 sm:p-5" onClick={onClose}>
@@ -220,7 +219,7 @@ setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
                 <button key={idx} type="button" onClick={() => {
                   setActiveImgIdx(idx);
                   const targetUrl = images[idx] || '';
-                  const matched = Object.entries(colorImagesMap).find(([, u]) => u === targetUrl)?.[0] || (!hasExplicitColorMap && idx > 0 ? colors[idx - 1] : '');
+                  const matched = Object.entries(colorImagesMap).find(([, u]) => u === targetUrl)?.[0] || '';
                   setSelectedColor(matched || '');
                 }} className={`w-14 h-16 shrink-0 rounded-lg overflow-hidden border transition cursor-pointer ${activeImgIdx === idx ? 'border-zinc-950 ring-1 ring-zinc-950' : 'border-zinc-200 opacity-60 hover:opacity-100'}`}>
                   <img src={img} alt="" className="w-full h-full object-contain" />
@@ -254,7 +253,7 @@ setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
                   Pilih Warna: <strong className="text-zinc-950">{selectedColor || 'Belum dipilih'}</strong>
                 </span>
                 <div className="flex flex-wrap gap-2">
-                  {colors.map((c, idx) => {
+                  {colors.map((c) => {
                     const active = selectedColor === c;
                     return (
                       <button key={c} type="button" onClick={() => {
@@ -263,8 +262,6 @@ setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
                       const mappedIdx = mappedUrl ? images.indexOf(mappedUrl) : -1;
                       if (mappedIdx !== -1) {
                         setActiveImgIdx(mappedIdx);
-                      } else if (idx + 1 < images.length) {
-                        setActiveImgIdx(idx + 1);
                       }
                     }} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${active ? 'border-zinc-950 bg-zinc-950 text-white' : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-400'}`}>
                         {c}
