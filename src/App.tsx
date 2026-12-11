@@ -78,6 +78,32 @@ const normalizeStock = (raw: any): StockMap => ({
   XL: Number(raw?.XL ?? 0),
 });
 
+const JABODETABEK_PRESETS: Array<{ id: number; label: string; city_name: string; district_name: string; subdistrict_name: string; province_name: string; zip_code: string }> = [
+  // Jakarta
+  { id: -101, label: 'Menteng / Tanah Abang / Gambir / Kemayoran, Jakarta Pusat', city_name: 'Jakarta Pusat', district_name: 'Jakarta Pusat', subdistrict_name: '', province_name: 'DKI Jakarta', zip_code: '10110' },
+  { id: -102, label: 'Kebayoran Baru / Tebet / Setiabudi / Cilandak / Pasar Minggu, Jakarta Selatan', city_name: 'Jakarta Selatan', district_name: 'Jakarta Selatan', subdistrict_name: '', province_name: 'DKI Jakarta', zip_code: '12110' },
+  { id: -103, label: 'Jagakarsa / Kebayoran Lama / Pesanggrahan / Mampang / Pancoran, Jakarta Selatan', city_name: 'Jakarta Selatan', district_name: 'Jakarta Selatan', subdistrict_name: '', province_name: 'DKI Jakarta', zip_code: '12620' },
+  { id: -104, label: 'Cengkareng / Grogol Petamburan / Kebon Jeruk / Kembangan / Palmerah / Kalideres, Jakarta Barat', city_name: 'Jakarta Barat', district_name: 'Jakarta Barat', subdistrict_name: '', province_name: 'DKI Jakarta', zip_code: '11470' },
+  { id: -105, label: 'Cakung / Duren Sawit / Jatinegara / Kramat Jati / Matraman / Pasar Rebo / Ciracas / Cipayung, Jakarta Timur', city_name: 'Jakarta Timur', district_name: 'Jakarta Timur', subdistrict_name: '', province_name: 'DKI Jakarta', zip_code: '13440' },
+  { id: -106, label: 'Kelapa Gading / Tanjung Priok / Penjaringan / Pademangan / Koja / Cilincing, Jakarta Utara', city_name: 'Jakarta Utara', district_name: 'Jakarta Utara', subdistrict_name: '', province_name: 'DKI Jakarta', zip_code: '14240' },
+  // Bogor
+  { id: -201, label: 'Cibinong / Sukaraja / Bojonggede / Tajurhalang, Kab. Bogor', city_name: 'Kab. Bogor', district_name: 'Cibinong', subdistrict_name: '', province_name: 'Jawa Barat', zip_code: '16911' },
+  { id: -202, label: 'Citeureup / Gunung Putri / Cileungsi / Jonggol / Klapanunggal / Sentul Babakan Madang, Kab. Bogor', city_name: 'Kab. Bogor', district_name: 'Gunung Putri', subdistrict_name: '', province_name: 'Jawa Barat', zip_code: '16961' },
+  { id: -203, label: 'Parung / Kemang / Dramaga / Ciomas / Ciawi / Cisarua / Megamendung / Leuwiliang, Kab. Bogor', city_name: 'Kab. Bogor', district_name: 'Parung', subdistrict_name: '', province_name: 'Jawa Barat', zip_code: '16330' },
+  { id: -204, label: 'Bogor Tengah / Bogor Utara / Bogor Selatan / Bogor Timur / Bogor Barat / Tanah Sareal, Kota Bogor', city_name: 'Kota Bogor', district_name: 'Bogor Tengah', subdistrict_name: '', province_name: 'Jawa Barat', zip_code: '16111' },
+  // Depok
+  { id: -301, label: 'Beji / Pancoran Mas / Sukmajaya / Cilodong / Cipayung / Margonda, Kota Depok', city_name: 'Kota Depok', district_name: 'Beji', subdistrict_name: '', province_name: 'Jawa Barat', zip_code: '16421' },
+  { id: -302, label: 'Cimanggis / Tapos / Cinere / Limo / Sawangan / Bojongsari, Kota Depok', city_name: 'Kota Depok', district_name: 'Cimanggis', subdistrict_name: '', province_name: 'Jawa Barat', zip_code: '16451' },
+  // Tangerang & Tangsel
+  { id: -401, label: 'Karawaci / Ciledug / Cipondoh / Pinang / Cibodas / Periuk / Batuceper / Benda / Neglasari, Kota Tangerang', city_name: 'Kota Tangerang', district_name: 'Karawaci', subdistrict_name: '', province_name: 'Banten', zip_code: '15115' },
+  { id: -402, label: 'Serpong / BSD / Pondok Aren / Ciputat / Ciputat Timur / Pamulang / Setu, Tangerang Selatan', city_name: 'Tangerang Selatan', district_name: 'Serpong', subdistrict_name: '', province_name: 'Banten', zip_code: '15310' },
+  { id: -403, label: 'Cikupa / Curug / Kelapa Dua / Gading Serpong / Cisauk / Pagedangan / Legok / Panongan / Tigaraksa / Balaraja / Pasar Kemis / Kosambi, Kab. Tangerang', city_name: 'Kab. Tangerang', district_name: 'Kelapa Dua', subdistrict_name: '', province_name: 'Banten', zip_code: '15810' },
+  // Bekasi
+  { id: -501, label: 'Bekasi Barat / Bekasi Timur / Bekasi Utara / Bekasi Selatan / Rawalumbu / Medan Satria, Kota Bekasi', city_name: 'Kota Bekasi', district_name: 'Bekasi Barat', subdistrict_name: '', province_name: 'Jawa Barat', zip_code: '17134' },
+  { id: -502, label: 'Pondok Gede / Jatiasih / Jatisampurna / Mustikajaya / Bantargebang / Pondok Melati, Kota Bekasi', city_name: 'Kota Bekasi', district_name: 'Jatiasih', subdistrict_name: '', province_name: 'Jawa Barat', zip_code: '17423' },
+  { id: -503, label: 'Cikarang Barat / Cikarang Pusat / Cikarang Selatan / Cikarang Timur / Cikarang Utara / Tambun Selatan / Tambun Utara / Cibitung / Babelan / Setu, Kab. Bekasi', city_name: 'Kab. Bekasi', district_name: 'Tambun Selatan', subdistrict_name: '', province_name: 'Jawa Barat', zip_code: '17510' },
+];
+
 export default function App() {
   const [isAdminRoute, setIsAdminRoute] = useState<boolean>(
     () =>
@@ -134,26 +160,78 @@ export default function App() {
   const [isLoadingShipping, setIsLoadingShipping] = useState(false);
   const [shippingError, setShippingError] = useState('');
 
+  const [forceRemoteSearch, setForceRemoteSearch] = useState(false);
+
   useEffect(() => {
     const q = destQuery.trim();
     if (selectedDest || q.length < 3) {
       setDestResults([]);
+      setForceRemoteSearch(false);
       return;
     }
+
+    const ql = q.toLowerCase();
+    const localJabo = JABODETABEK_PRESETS.filter(
+      (p) => p.label.toLowerCase().includes(ql) || p.city_name.toLowerCase().includes(ql)
+    );
+
+    if (localJabo.length > 0 && !forceRemoteSearch) {
+      setDestResults(localJabo);
+      setIsSearchingDest(false);
+      return;
+    }
+
+    // Check browser localStorage cache first (0 API hits)
+    try {
+      const cachedSearches = JSON.parse(localStorage.getItem('ws_dest_search_v1') || '{}');
+      if (Array.isArray(cachedSearches[ql]) && cachedSearches[ql].length > 0) {
+        setDestResults(cachedSearches[ql]);
+        setIsSearchingDest(false);
+        return;
+      }
+    } catch {}
+
     const timer = setTimeout(async () => {
       setIsSearchingDest(true);
       try {
         const res = await fetch(`/api/ongkir?action=search&q=${encodeURIComponent(q)}`);
         const json = await res.json();
-        setDestResults(Array.isArray(json.data) ? json.data : []);
+        const remote = Array.isArray(json.data) ? json.data : [];
+        if (remote.length > 0) {
+          setDestResults(remote);
+          try {
+            const cachedSearches = JSON.parse(localStorage.getItem('ws_dest_search_v1') || '{}');
+            cachedSearches[ql] = remote;
+            localStorage.setItem('ws_dest_search_v1', JSON.stringify(cachedSearches));
+          } catch {}
+        } else {
+          // Anti-limit fallback option so customer is never stuck
+          setDestResults([{
+            id: -999,
+            label: `${q} (Luar Jabodetabek — Tarif Estimasi)`,
+            city_name: q,
+            district_name: q,
+            subdistrict_name: '',
+            province_name: 'Indonesia',
+            zip_code: ''
+          }]);
+        }
       } catch {
-        setDestResults([]);
+        setDestResults([{
+          id: -999,
+          label: `${q} (Luar Jabodetabek — Tarif Estimasi)`,
+          city_name: q,
+          district_name: q,
+          subdistrict_name: '',
+          province_name: 'Indonesia',
+          zip_code: ''
+        }]);
       } finally {
         setIsSearchingDest(false);
       }
-    }, 450);
+    }, 550);
     return () => clearTimeout(timer);
-  }, [destQuery, selectedDest]);
+  }, [destQuery, selectedDest, forceRemoteSearch]);
   const [customerPhone, setCustomerPhone] = useState<string>('');
   const [selectedColors, setSelectedColors] = useState<Record<string, string>>({});
   const [newColors, setNewColors] = useState<string>('');
@@ -770,6 +848,19 @@ export default function App() {
       setShippingError('');
       return;
     }
+    if (selectedDest.id === -999) {
+      const fallbackOpt = [{
+        courier: 'REGULER',
+        service: 'Estimasi (Konfirmasi Admin)',
+        description: 'Tarif standar luar Jabodetabek',
+        cost: 20000,
+        etd: '2-5 hari',
+      }];
+      setShippingOptions(fallbackOpt);
+      setSelectedShipping(fallbackOpt[0]);
+      setShippingError('Tarif estimasi luar Jabodetabek (detail kurir dikonfirmasi admin).');
+      return;
+    }
     const cacheKey = `${selectedDest.id}_${totalCartWeight}`;
     try {
       const saved = JSON.parse(localStorage.getItem('ws_ongkir_cache_v1') || '{}');
@@ -790,9 +881,16 @@ export default function App() {
         if (cancelled) return;
         const opts = Array.isArray(json.data) ? json.data : [];
         if (opts.length === 0) {
-          setShippingOptions([]);
-          setSelectedShipping(null);
-          setShippingError(json.error || 'Tarif kurir tidak tersedia untuk area ini.');
+          const fallbackOpt = [{
+            courier: 'REGULER',
+            service: 'Estimasi (Konfirmasi Admin)',
+            description: 'Tarif standar luar Jabodetabek',
+            cost: 20000,
+            etd: '2-5 hari',
+          }];
+          setShippingOptions(fallbackOpt);
+          setSelectedShipping(fallbackOpt[0]);
+          setShippingError('Menggunakan tarif estimasi luar Jabodetabek (akan dikonfirmasi admin).');
         } else {
           setShippingOptions(opts);
           setSelectedShipping(opts[0]);
@@ -804,7 +902,18 @@ export default function App() {
         }
       })
       .catch(() => {
-        if (!cancelled) setShippingError('Gagal menghitung ongkir. Coba pilih ulang kecamatan.');
+        if (!cancelled) {
+          const fallbackOpt = [{
+            courier: 'REGULER',
+            service: 'Estimasi (Konfirmasi Admin)',
+            description: 'Tarif standar luar Jabodetabek',
+            cost: 20000,
+            etd: '2-5 hari',
+          }];
+          setShippingOptions(fallbackOpt);
+          setSelectedShipping(fallbackOpt[0]);
+          setShippingError('Menggunakan tarif estimasi luar Jabodetabek.');
+        }
       })
       .finally(() => {
         if (!cancelled) setIsLoadingShipping(false);
@@ -2189,6 +2298,16 @@ export default function App() {
                       )}
                       {destResults.length > 0 && (
                         <div className="mt-1 max-h-40 overflow-y-auto rounded-xl border border-zinc-200 bg-white shadow-lg divide-y divide-zinc-100">
+                          {destResults.some((x) => x.id <= -100 && x.id >= -600) && !forceRemoteSearch && (
+                            <button
+                              type="button"
+                              onClick={() => setForceRemoteSearch(true)}
+                              className="w-full text-left px-3 py-1.5 bg-zinc-50 hover:bg-zinc-100 text-[10px] font-semibold text-zinc-600 flex items-center justify-between cursor-pointer"
+                            >
+                              <span>Area Jabodetabek Flat Rp 10.000 (0 kuota)</span>
+                              <span className="underline text-zinc-900">Cari luar Jabodetabek →</span>
+                            </button>
+                          )}
                           {destResults.map((d) => {
                             const jabo = /(JAKARTA|BOGOR|DEPOK|TANGERANG|BEKASI)/i.test(`${d.city_name} ${d.label}`);
                             return (

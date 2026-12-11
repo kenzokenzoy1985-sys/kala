@@ -1,17 +1,17 @@
 
 const API_KEY = process.env.RAJAONGKIR_API_KEY || "tnAg39eXolIa9THFcSbDuraTRPjbK1rB";
+const LOCKED_ORIGIN_ID = 8186;
 const BASES = [
   "https://rajaongkir.komerce.id/api/v1",
   "https://api-sandbox.collaborator.komerce.id/api/v1"
 ];
 
-global.__wsOriginId = global.__wsOriginId || null;
+global.__wsOriginId = LOCKED_ORIGIN_ID || global.__wsOriginId || null;
 global.__wsSearchCache = global.__wsSearchCache || new Map();
 global.__wsCostCache = global.__wsCostCache || new Map();
 
 function isJabodetabek(text = "") {
-  const u = String(text).toUpperCase();
-  return /(JAKARTA|BOGOR|DEPOK|TANGERANG|BEKASI)/.test(u);
+  return /(JAKARTA|BOGOR|DEPOK|TANGERANG|BEKASI)/i.test(String(text));
 }
 
 async function fetchKomerce(path, init = {}) {
@@ -20,21 +20,16 @@ async function fetchKomerce(path, init = {}) {
     try {
       const res = await fetch(base + path, {
         ...init,
-        headers: {
-          key: API_KEY,
-          ...(init.headers || {})
-        }
+        headers: { key: API_KEY, ...(init.headers || {}) }
       });
       const json = await res.json().catch(() => null);
-      if (res.ok && json && Array.isArray(json.data)) {
-        return json.data;
-      }
+      if (res.ok && json && Array.isArray(json.data)) return json.data;
       lastErr = (json && json.meta && json.meta.message) || `HTTP ${res.status}`;
     } catch (e) {
       lastErr = e.message;
     }
   }
-  throw new Error(lastErr || "Gagal terhubung ke RajaOngkir");
+  throw new Error(lastErr || "Kuota atau koneksi RajaOngkir sedang sibuk");
 }
 
 async function getOriginId() {
@@ -49,6 +44,7 @@ async function getOriginId() {
 async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS");
+  res.setHeader("Cache-Control", "s-maxage=86400, stale-while-revalidate=604800");
   if (req.method === "OPTIONS") return res.status(200).end();
 
   const { action, q, destination, weight, city } = req.query || {};
@@ -61,7 +57,7 @@ async function handler(req, res) {
       if (global.__wsSearchCache.has(key)) {
         return res.status(200).json({ data: global.__wsSearchCache.get(key), cached: true });
       }
-      const data = await fetchKomerce(`/destination/domestic-destination?search=${encodeURIComponent(query)}&limit=12&offset=0`);
+      const data = await fetchKomerce(`/destination/domestic-destination?search=${encodeURIComponent(query)}&limit=10&offset=0`);
       global.__wsSearchCache.set(key, data);
       return res.status(200).json({ data });
     }
@@ -69,23 +65,21 @@ async function handler(req, res) {
     if (action === "cost") {
       if (isJabodetabek(city)) {
         return res.status(200).json({
-          data: [
-            {
-              courier: "JABODETABEK",
-              service: "Flat Rate",
-              description: "Reguler Jabodetabek (JNE / J&T / SiCepat)",
-              cost: 10000,
-              etd: "1-2 hari",
-              isJabodetabek: true
-            }
-          ],
+          data: [{
+            courier: "JABODETABEK",
+            service: "Flat Rate",
+            description: "Reguler Jabodetabek (JNE / J&T / SiCepat)",
+            cost: 10000,
+            etd: "1-2 hari",
+            isJabodetabek: true
+          }],
           jabodetabek: true
         });
       }
 
       const destId = Number(destination);
       const weightGrams = Math.max(1000, Number(weight) || 1000);
-      if (!destId) return res.status(400).json({ error: "Destination ID wajib diisi" });
+      if (!destId || destId < 0) return res.status(400).json({ error: "Destination ID manual" });
 
       const cacheKey = `${destId}_${weightGrams}`;
       if (global.__wsCostCache.has(cacheKey)) {
@@ -128,7 +122,7 @@ async function handler(req, res) {
 
     return res.status(400).json({ error: "Invalid action" });
   } catch (err) {
-    return res.status(500).json({ error: err.message || "Gagal mengambil ongkir" });
+    return res.status(200).json({ data: [], fallback: true, error: err.message || "Limit tercapai" });
   }
 }
 
