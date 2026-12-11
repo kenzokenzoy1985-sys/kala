@@ -153,7 +153,7 @@ export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, fo
         <div className="bg-zinc-50 p-4 sm:p-5 flex flex-col justify-between border-b md:border-b-0 md:border-r border-zinc-200">
           <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-zinc-100 border border-zinc-200">
             {images.length > 0 ? (
-              <img src={images[activeImgIdx] || images[0]} alt={product.name} className="w-full h-full object-cover" />
+              <img src={images[activeImgIdx] || images[0]} alt={product.name} className="w-full h-full object-contain" />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-xs text-zinc-400">Tidak ada foto</div>
             )}
@@ -168,7 +168,7 @@ export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, fo
             <div className="flex gap-2 mt-3 overflow-x-auto pb-1">
               {images.map((img, idx) => (
                 <button key={idx} type="button" onClick={() => setActiveImgIdx(idx)} className={`w-14 h-16 shrink-0 rounded-lg overflow-hidden border transition cursor-pointer ${activeImgIdx === idx ? 'border-zinc-950 ring-1 ring-zinc-950' : 'border-zinc-200 opacity-60 hover:opacity-100'}`}>
-                  <img src={img} alt="" className="w-full h-full object-cover" />
+                  <img src={img} alt="" className="w-full h-full object-contain" />
                 </button>
               ))}
             </div>

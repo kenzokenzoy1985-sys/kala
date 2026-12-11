@@ -1715,7 +1715,7 @@ export default function App() {
                               <img
                                 src={images[0]}
                                 alt={product.name}
-                                className={`w-full h-full object-cover transition duration-500 ${images[1] ? 'group-hover:opacity-0' : 'group-hover:scale-105'}`}
+                                className={`w-full h-full object-contain bg-zinc-100 transition duration-500 ${images[1] ? 'group-hover:opacity-0' : 'group-hover:scale-105'}`}
                               />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center text-xs text-zinc-400">No Image</div>
@@ -1724,7 +1724,7 @@ export default function App() {
                               <img
                                 src={images[1]}
                                 alt={`${product.name} - 2`}
-                                className="absolute inset-0 w-full h-full object-cover opacity-0 group-hover:opacity-100 group-hover:scale-105 transition duration-500"
+                                className="absolute inset-0 w-full h-full object-contain bg-zinc-100 opacity-0 group-hover:opacity-100 group-hover:scale-105 transition duration-500"
                               />
                             )}
                             <span className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md bg-white/90 border border-zinc-200 text-[10px] font-display font-medium tracking-wide text-zinc-700 shadow-xs">
