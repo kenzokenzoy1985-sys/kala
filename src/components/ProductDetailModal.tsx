@@ -130,7 +130,7 @@ export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, fo
     if (!el) return;
     const observer = new IntersectionObserver(
       ([entry]) => setShowOrderScrollHint(!entry.isIntersecting),
-      { threshold: 0.25 }
+      { threshold: 0.9 }
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -240,7 +240,6 @@ setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
           </div>
 
           <div className="pt-3 border-t border-zinc-100 grid grid-cols-2 gap-2.5">
-            <div ref={actionSectionRef} className="col-span-2 h-0 pointer-events-none" aria-hidden="true" />
             <button type="button" disabled={isTotalOut || activeStock <= 0} onClick={() => { onAddToCart(product, selectedSize, selectedColor || colors[0] || ''); onClose(); }} className="py-3 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-300 disabled:bg-zinc-50 disabled:text-zinc-300 text-zinc-900 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition cursor-pointer disabled:cursor-not-allowed">
               <ShoppingBag className="w-4 h-4" />
               {isTotalOut ? 'Habis' : '+ Keranjang'}
@@ -248,13 +247,26 @@ setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
             <button type="button" disabled={isTotalOut || activeStock <= 0} onClick={() => { (onBuyNow || onAddToCart)(product, selectedSize, selectedColor || colors[0] || ''); onClose(); }} className="py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 disabled:bg-zinc-200 disabled:text-zinc-400 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition cursor-pointer disabled:cursor-not-allowed">
               {isTotalOut ? 'Stok Habis' : 'Beli Sekarang'}
             </button>
+            <div ref={actionSectionRef} className="col-span-2 h-1 pointer-events-none" aria-hidden="true" />
           </div>
         </div>
           {showOrderScrollHint && (
             <div className="sticky bottom-3 z-30 flex justify-center pointer-events-none px-4 pb-1">
               <button
                 type="button"
-                onClick={() => actionSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })}
+                onClick={() => {
+                  const el = actionSectionRef.current;
+                  if (!el) return;
+                  let parent = el.parentElement;
+                  while (parent) {
+                    const style = window.getComputedStyle(parent);
+                    if (/(auto|scroll)/.test(style.overflowY) && parent.scrollHeight > parent.clientHeight) {
+                      parent.scrollTo({ top: parent.scrollHeight, behavior: 'smooth' });
+                    }
+                    parent = parent.parentElement;
+                  }
+                  el.scrollIntoView({ behavior: 'smooth', block: 'end' });
+                }}
                 className="pointer-events-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-zinc-950/90 hover:bg-zinc-900 text-white text-[11px] font-medium tracking-wide shadow-lg backdrop-blur-md border border-white/10 transition-all cursor-pointer animate-bounce"
               >
                 <span>Order &amp; Payment di Bawah</span>
