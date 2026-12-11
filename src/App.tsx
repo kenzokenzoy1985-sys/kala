@@ -564,9 +564,7 @@ export default function App() {
             (n) => n === expected || (n.length <= expected.length + 2 && n.endsWith(expected))
           );
           if (!isMatch) {
-            alert(
-              `Bukti transfer ditolak! Nominal Rp ${total.toLocaleString('id-ID')} tidak terdeteksi pada gambar.\n\nPastikan kamu mengupload screenshot bukti pembayaran yang jelas dan nominalnya sesuai total tagihan.`
-            );
+            alert('Bukti pembayaran tidak dapat diverifikasi. Pastikan gambar yang diupload jelas dan tidak terpotong, lalu coba lagi.');
             setProofPreview('');
             setVerifiedProofTotal(null);
             return;
@@ -581,9 +579,7 @@ export default function App() {
           ];
           const matchedKeywords = receiptKeywords.filter((kw) => lowerRaw.includes(kw));
           if (matchedKeywords.length < 2) {
-            alert(
-              'Bukti transfer ditolak! Gambar tidak terdeteksi sebagai struk pembayaran resmi.\n\nPastikan kamu mengupload screenshot penuh bukti transaksi QRIS/Bank yang menampilkan status Berhasil/Sukses dan detail pembayaran.'
-            );
+            alert('Bukti pembayaran tidak dapat diverifikasi. Pastikan gambar yang diupload jelas dan tidak terpotong, lalu coba lagi.');
             setProofPreview('');
             setVerifiedProofTotal(null);
             return;
@@ -1962,8 +1958,7 @@ export default function App() {
                 <input type="text" value={customerAddress} onChange={(e) => setCustomerAddress(e.target.value)} placeholder="Alamat lengkap pengiriman..." className="w-full bg-zinc-50 border border-zinc-200 focus:border-zinc-900 rounded-xl px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none" />
                 <div className="space-y-1.5 pt-1 text-xs">
                   <div className="flex justify-between text-zinc-500"><span>Subtotal</span><span className="text-zinc-900 font-medium">{formatRupiah(subtotal)}</span></div>
-                  <div className="flex justify-between text-zinc-500"><span>Ongkos Kirim</span><span className="text-zinc-700">Belum termasuk (bayar di tujuan / info WA)</span></div>
-                  {promoApplied && <div className="flex justify-between text-emerald-700 font-medium"><span>Diskon OFFICIALWS (5%)</span><span>-{formatRupiah(discount)}</span></div>}
+{promoApplied && <div className="flex justify-between text-emerald-700 font-medium"><span>Diskon OFFICIALWS (5%)</span><span>-{formatRupiah(discount)}</span></div>}
                   <div className="flex justify-between text-sm font-bold text-zinc-950 pt-1.5 border-t border-zinc-200"><span>Total Bayar</span><span className="font-display text-base">{formatRupiah(total)}</span></div>
                 </div>
                 <button
