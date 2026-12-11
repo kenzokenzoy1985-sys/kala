@@ -1,3 +1,4 @@
+import Tesseract from 'tesseract.js';
 import React, { useState, useEffect, useMemo } from 'react';
 import { ShoppingBag, Search, X, Plus, Minus, Phone, Lock, Trash2, Upload, LogOut, Image as ImageIcon, Save, QrCode, Copy, Check, CheckCircle2, Package, Download, Pencil, SearchX, RotateCcw } from 'lucide-react';
 import { createClient } from '@supabase/supabase-js';
@@ -127,6 +128,8 @@ export default function App() {
   const [newColors, setNewColors] = useState<string>('');
   const [isQrisOpen, setIsQrisOpen] = useState<boolean>(false);
   const [proofPreview, setProofPreview] = useState<string>('');
+  const [isScanningProof, setIsScanningProof] = useState(false);
+  const [verifiedProofTotal, setVerifiedProofTotal] = useState<number | null>(null);
   const [isConfirmingOrder, setIsConfirmingOrder] = useState<boolean>(false);
   const [orderSuccess, setOrderSuccess] = useState<{ id: string; total: number } | null>(null);
   const [copiedNominal, setCopiedNominal] = useState<boolean>(false);
@@ -506,10 +509,27 @@ export default function App() {
   const handleProofFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      alert('File harus berupa gambar screenshot bukti transfer.');
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();
-      img.onload = () => {
+      img.onload = async () => {
+        if (img.width < 220 || img.height < 220) {
+          alert('Resolusi gambar terlalu kecil. Upload screenshot bukti pembayaran asli yang jelas.');
+          setProofPreview('');
+          setVerifiedProofTotal(null);
+          return;
+        }
+        if (img.width > img.height * 1.35) {
+          alert('Format gambar tidak valid. Upload screenshot bukti transfer vertikal (portrait) dari aplikasi m-banking/e-wallet.');
+          setProofPreview('');
+          setVerifiedProofTotal(null);
+          return;
+        }
         const maxW = 900;
         const scale = img.width > maxW ? maxW / img.width : 1;
         const canvas = document.createElement('canvas');
@@ -517,9 +537,43 @@ export default function App() {
         canvas.height = Math.round(img.height * scale);
         const ctx = canvas.getContext('2d');
         ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
-        setProofPreview(canvas.toDataURL('image/jpeg', 0.72));
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+
+        setIsScanningProof(true);
+        setProofPreview('');
+        setVerifiedProofTotal(null);
+        try {
+          const result = await Tesseract.recognize(dataUrl, 'eng');
+          const rawText = result.data.text || '';
+          const cleaned = rawText
+            .replace(/([.,]00)(?!\d)/g, '')
+            .replace(/(?<=\d)[Oo](?=\d)/g, '0')
+            .replace(/(?<=\d)[Il|](?=\d)/g, '1')
+            .replace(/(\d)[.,\s]+(?=\d)/g, '$1');
+          const numbers = cleaned.match(/\d+/g) || [];
+          const expected = String(Math.round(total));
+          const isMatch = numbers.some(
+            (n) => n === expected || (n.length <= expected.length + 2 && n.endsWith(expected))
+          );
+          if (!isMatch) {
+            alert(
+              `Bukti transfer ditolak! Nominal Rp ${total.toLocaleString('id-ID')} tidak terdeteksi pada gambar.\n\nPastikan kamu mengupload screenshot bukti pembayaran yang jelas dan nominalnya sesuai total tagihan.`
+            );
+            setProofPreview('');
+            setVerifiedProofTotal(null);
+            return;
+          }
+          setProofPreview(dataUrl);
+          setVerifiedProofTotal(total);
+        } catch {
+          alert('Gagal membaca gambar bukti transfer. Coba upload ulang screenshot yang lebih jelas.');
+          setProofPreview('');
+          setVerifiedProofTotal(null);
+        } finally {
+          setIsScanningProof(false);
+        }
       };
-      img.src = String(reader.result);
+      img.src = String(reader.result || '');
     };
     reader.readAsDataURL(file);
   };
@@ -539,6 +593,12 @@ export default function App() {
   };
 
   const handleConfirmQrisOrder = async () => {
+    if (verifiedProofTotal !== total) {
+      alert('Total tagihan berubah. Silakan upload ulang bukti transfer sesuai total terbaru.');
+      setProofPreview('');
+      setVerifiedProofTotal(null);
+      return;
+    }
     if (selectedCart.length === 0) {
       alert('Pilih minimal 1 barang untuk dibayar.');
       return;
@@ -1967,8 +2027,8 @@ export default function App() {
                   </label>
                 </div>
 
-                <button type="button" disabled={isConfirmingOrder || !proofPreview} onClick={handleConfirmQrisOrder} className="w-full py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 disabled:bg-zinc-200 disabled:text-zinc-400 text-white font-bold text-xs sm:text-sm transition cursor-pointer disabled:cursor-not-allowed">
-                  {isConfirmingOrder ? 'Mengirim Pesanan...' : 'Konfirmasi Pembayaran'}
+                <button type="button" disabled={isConfirmingOrder || isScanningProof || !proofPreview} onClick={handleConfirmQrisOrder} className="w-full py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 disabled:bg-zinc-200 disabled:text-zinc-400 text-white font-bold text-xs sm:text-sm transition cursor-pointer disabled:cursor-not-allowed">
+                  {isScanningProof ? 'Memverifikasi Bukti Transfer...' : isConfirmingOrder ? 'Mengirim Pesanan...' : 'Konfirmasi Pembayaran'}
                 </button>
               </>
             )}
