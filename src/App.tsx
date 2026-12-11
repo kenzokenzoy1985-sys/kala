@@ -16,7 +16,7 @@ import { EditProductModal } from './components/EditProductModal';
 
 const STORE_NAME_FIRST = 'WS';
 const STORE_NAME_SECOND = 'STORE';
-const WHATSAPP_NUMBER = '6282321942197';
+const WHATSAPP_NUMBER = '6281295108858';
 
 const SUPABASE_URL = 'https://pymfcglqwejqfixmhnlf.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_QqUkadWoEnWcCZMhLxfhjA_NcFS8yr-';
@@ -2591,6 +2591,27 @@ export default function App() {
           </div>
         </div>
       )}
-    </div>
+    
+      {/* Official Footer */}
+      {!isAdminRoute && (
+        <footer className="border-t border-zinc-200 bg-white/80 backdrop-blur-sm mt-12">
+          <div className="max-w-6xl mx-auto px-4 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
+            <div className="text-center sm:text-left">
+              <p className="font-bold text-zinc-900 tracking-tight">WS.STORE</p>
+              <p className="text-[11px] text-zinc-400">WS.STORE Official Support • Pengiriman dari Cibinong, Kab. Bogor</p>
+            </div>
+            <a
+              href="https://wa.me/6281295108858?text=Halo%20Admin%20WS.STORE%2C%20saya%20mau%20tanya%20%2F%20komplain%20pesanan."
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-950 hover:text-white hover:border-zinc-950 text-zinc-900 font-semibold text-[11px] transition"
+            >
+              <span>WhatsApp Official (CS &amp; Komplain):</span>
+              <span>+62 812-9510-8858</span>
+            </a>
+          </div>
+        </footer>
+      )}
+</div>
   );
 }
