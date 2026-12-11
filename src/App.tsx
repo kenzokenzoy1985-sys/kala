@@ -514,6 +514,11 @@ export default function App() {
       e.target.value = '';
       return;
     }
+    if (file.size > 4 * 1024 * 1024) {
+      alert('Ukuran file gambar maksimal 4 MB.');
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();
@@ -530,14 +535,7 @@ export default function App() {
           setVerifiedProofTotal(null);
           return;
         }
-        const maxW = 900;
-        const scale = img.width > maxW ? maxW / img.width : 1;
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        const ctx = canvas.getContext('2d');
-        ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        const dataUrl = String(reader.result || '');
 
         setIsScanningProof(true);
         setProofPreview('');

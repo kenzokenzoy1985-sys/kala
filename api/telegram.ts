@@ -105,7 +105,10 @@ export default async function handler(req: any, res: any) {
       form.append('chat_id', chatId);
       form.append('caption', messageText.slice(0, 1024));
       form.append('parse_mode', 'HTML');
-      form.append('photo', new Blob([buffer], { type: 'image/jpeg' }), 'bukti-tf.jpg');
+      const mimeMatch = photoDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
+      const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+      const ext = mime.split('/')[1]?.replace('jpeg', 'jpg').replace('+xml', '') || 'jpg';
+      form.append('photo', new Blob([buffer], { type: mime }), `bukti-tf.${ext}`);
 
       const tgRes = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
         method: 'POST',
