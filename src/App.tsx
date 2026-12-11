@@ -571,6 +571,23 @@ export default function App() {
             setVerifiedProofTotal(null);
             return;
           }
+          const lowerRaw = rawText.toLowerCase();
+          const receiptKeywords = [
+            'berhasil', 'sukses', 'lunas', 'selesai', 'success', 'completed', 'paid',
+            'qris', 'pembayaran', 'transaksi', 'transfer', 'payment', 'merchant',
+            'penerima', 'referensi', 'rrn', 'nns', 'nominal', 'total bayar', 'total pembayaran',
+            'gopay', 'ovo', 'dana', 'shopeepay', 'linkaja', 'bca', 'bri', 'bni',
+            'mandiri', 'bsi', 'cimb', 'seabank', 'jago', 'blu', 'livin', 'brimo', 'permata'
+          ];
+          const matchedKeywords = receiptKeywords.filter((kw) => lowerRaw.includes(kw));
+          if (matchedKeywords.length < 2) {
+            alert(
+              'Bukti transfer ditolak! Gambar tidak terdeteksi sebagai struk pembayaran resmi.\n\nPastikan kamu mengupload screenshot penuh bukti transaksi QRIS/Bank yang menampilkan status Berhasil/Sukses dan detail pembayaran.'
+            );
+            setProofPreview('');
+            setVerifiedProofTotal(null);
+            return;
+          }
           setProofPreview(dataUrl);
           setVerifiedProofTotal(total);
         } catch {
