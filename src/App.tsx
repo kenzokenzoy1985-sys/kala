@@ -378,6 +378,7 @@ export default function App() {
           description: item.description || '',
           stock: normalizeStock(item.stock),
         colors: Array.isArray(item.colors) ? item.colors : [],
+          color_images: item.color_images && typeof item.color_images === 'object' ? item.color_images : {},
         }));
         setProducts(mapped);
 
