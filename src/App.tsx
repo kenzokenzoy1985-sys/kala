@@ -14,7 +14,7 @@ import {
   DEFAULT_FLAT_STOCK,
   isNoSizeProduct,
   getNoSizeStockCount,
-  isManualSoldOut,
+  isManualSoldOut, isColorManualSoldOut,
 } from './components/ProductDetailModal';
 import { OrderTrackingModal } from './components/OrderTrackingModal';
 import { AdminOrdersSection } from './components/AdminOrdersSection';
@@ -738,6 +738,36 @@ export default function App() {
     setSavingStockId(null);
     if (error) {
       alert('Gagal mengubah status Sold Out: ' + error.message);
+    } else {
+      setProducts((prev) =>
+        prev.map((p) => (p.id === item.id ? { ...p, no_size_stock: nextNoSize } : p))
+      );
+      setEditingNoSizeStocks((prev) => ({ ...prev, [item.id]: nextNoSize }));
+    }
+  };
+
+  const handleToggleColorSoldOut = async (item: Product, color: string) => {
+    if (!supabase || !color) return;
+    const baseNss =
+      item.no_size_stock && typeof item.no_size_stock === 'object' ? item.no_size_stock : {};
+    const prevMap =
+      (baseNss as any)._sold_out_colors && typeof (baseNss as any)._sold_out_colors === 'object'
+        ? { ...(baseNss as any)._sold_out_colors }
+        : {};
+    const nextVal = !isColorManualSoldOut(item, color);
+    prevMap[color] = nextVal;
+    const nextNoSize = {
+      ...baseNss,
+      _sold_out_colors: prevMap,
+    };
+    setSavingStockId(item.id);
+    const { error } = await supabase
+      .from('products')
+      .update({ no_size_stock: nextNoSize })
+      .eq('id', item.id);
+    setSavingStockId(null);
+    if (error) {
+      alert('Gagal mengubah status Sold Out warna: ' + error.message);
     } else {
       setProducts((prev) =>
         prev.map((p) => (p.id === item.id ? { ...p, no_size_stock: nextNoSize } : p))
@@ -2382,7 +2412,8 @@ export default function App() {
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span className="text-[11px] font-medium text-neutral-500">Warna:</span>
                                   {itemColors.map((col) => {
-                                    const active = chosenAdminCol === col;
+                                const active = chosenAdminCol === col;
+                                const colSoldOut = isColorManualSoldOut(item, col);
                                     return (
                                       <button
                                         key={col}
@@ -2396,17 +2427,36 @@ export default function App() {
                                         className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition ${
                                           active
                                             ? 'bg-neutral-900 text-white border-neutral-900'
-                                            : 'bg-neutral-50 text-neutral-700 border-neutral-300 hover:border-neutral-900'
+                                            : colSoldOut ? 'bg-red-50 text-red-700 border-red-200 hover:border-red-400' : 'bg-neutral-50 text-neutral-700 border-neutral-300 hover:border-neutral-900'
                                         }`}
                                       >
-                                        {col}
+                                        {col}{colSoldOut ? ' (Habis)' : ''}
                                       </button>
                                     );
                                   })}
                                 </div>
                               )}
 
-                              {hasColors && !chosenAdminCol ? (
+                              {hasColors && chosenAdminCol && (
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleColorSoldOut(item, chosenAdminCol)}
+                                disabled={savingStockId === item.id}
+                                className={`h-7 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50 ${
+                                  isColorManualSoldOut(item, chosenAdminCol)
+                                    ? 'bg-red-600 hover:bg-red-700 text-white border-red-600'
+                                    : 'bg-white hover:bg-red-50 text-red-600 border-red-200'
+                                }`}
+                              >
+                                {isColorManualSoldOut(item, chosenAdminCol)
+                                  ? `✓ ${chosenAdminCol} Sold Out (Klik untuk Aktifkan)`
+                                  : `Set ${chosenAdminCol} Sold Out`}
+                              </button>
+                            </div>
+                          )}
+
+                          {hasColors && !chosenAdminCol ? (
                                 <p className="text-[11px] text-neutral-500 italic">
                                   Pencet warna dulu untuk atur stok ukurannya.
                                 </p>
@@ -2808,16 +2858,17 @@ export default function App() {
             const cardColorStock = getStockForColor(product.stock, activeColor);
             const visibleCardSizes = noSizeCard ? [] : SIZES.filter((sz) => isSizeVisible(cardColorStock, sz));
             const isSoldOut = isManualSoldOut(product) || (noSizeCard
-              ? cardHasColors
-                ? colors.every((c) => getNoSizeStockCount(product, c) <= 0)
-                : getNoSizeStockCount(product) <= 0
-              : cardHasColors
-              ? colors.every((c) => {
-                  const cs = getStockForColor(product.stock, c);
-                  const vs = SIZES.filter((sz) => isSizeVisible(cs, sz));
-                  return vs.length === 0 || vs.every((sz) => (cs[sz] ?? 0) <= 0);
-                })
-              : visibleCardSizes.length === 0 || visibleCardSizes.every((sz) => (cardColorStock[sz] ?? 0) <= 0));
+            ? cardHasColors
+              ? colors.every((c) => isColorManualSoldOut(product, c) || getNoSizeStockCount(product, c) <= 0)
+              : getNoSizeStockCount(product) <= 0
+            : cardHasColors
+            ? colors.every((c) => {
+                if (isColorManualSoldOut(product, c)) return true;
+                const cs = getStockForColor(product.stock, c);
+                const vs = SIZES.filter((sz) => isSizeVisible(cs, sz));
+                return vs.length === 0 || vs.every((sz) => (cs[sz] ?? 0) <= 0);
+              })
+            : visibleCardSizes.length === 0 || visibleCardSizes.every((sz) => (cardColorStock[sz] ?? 0) <= 0));
             const images = product.images?.length ? product.images : product.image ? [product.image] : [];
             const origPrice = product.originalPrice ?? (product as any).original_price;
 
@@ -3022,6 +3073,7 @@ export default function App() {
 
             {cart.length > 0 && (
               <div className="border-t border-zinc-200 pt-4 mt-4 space-y-2.5">
+{false && (
                 <div className="flex gap-2">
                   <input
                     type="text"
@@ -3047,6 +3099,7 @@ export default function App() {
                     Pakai
                   </button>
                 </div>
+)}
                 <input type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Nama penerima..." className="w-full bg-zinc-50 border border-zinc-200 focus:border-zinc-900 rounded-xl px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none" />
                 <input type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="No. HP / WhatsApp penerima..." className="w-full bg-zinc-50 border border-zinc-200 focus:border-zinc-900 rounded-xl px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none" />
                 <div className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-2.5 space-y-2">
@@ -3169,7 +3222,7 @@ export default function App() {
                     <span>Ongkir {selectedShipping ? `(${selectedShipping.courier} ${selectedShipping.service})` : ''}</span>
                     <span className="text-zinc-900 font-medium">{selectedShipping ? formatRupiah(shippingCost) : 'Pilih tujuan'}</span>
                   </div>
-{promoApplied && <div className="flex justify-between text-emerald-700 font-medium"><span>Diskon OFFICIALWS (5%)</span><span>-{formatRupiah(discount)}</span></div>}
+{false && promoApplied && <div className="flex justify-between text-emerald-700 font-medium"><span>Diskon OFFICIALWS (5%)</span><span>-{formatRupiah(discount)}</span></div>}
                   <div className="flex justify-between text-sm font-bold text-zinc-950 pt-1.5 border-t border-zinc-200"><span>Total Bayar</span><span className="font-display text-base">{formatRupiah(total)}</span></div>
                 </div>
                 {isOngkirQuotaExhausted && (

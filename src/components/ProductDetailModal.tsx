@@ -141,6 +141,18 @@ export const isPerColorStock = (stock: any): stock is ColorStockMap => {
   return !SIZES.some((sz) => typeof stock[sz] === 'number');
 };
 
+export const isColorManualSoldOut = (product: any, color?: string): boolean => {
+  if (!color) return false;
+  const nss = product?.no_size_stock;
+  if (!nss || typeof nss !== "object") return false;
+  const map = (nss as any)._sold_out_colors;
+  if (!map || typeof map !== "object") return false;
+  if (map[color] === true) return true;
+  const clean = color.trim().toLowerCase();
+  const found = Object.entries(map).find(([k]) => k.trim().toLowerCase() === clean);
+  return found?.[1] === true;
+};
+
 export const getStockForColor = (stock: any, color?: string): StockMap => {
   if (!stock || typeof stock !== 'object') {
     return { XS: -1, S: 0, M: 0, L: 0, XL: 0, XXL: -1 };
@@ -300,19 +312,21 @@ export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, fo
   const productColors = (product.colors || []).filter(Boolean);
   const needsColorChoice = productColors.length > 0 && !selectedColor;
   const currentColorStock = getStockForColor(product.stock, selectedColor);
-  const activeStock = needsColorChoice
+  const activeStock = (needsColorChoice || isColorManualSoldOut(product, selectedColor))
     ? 0
     : noSize
     ? getNoSizeStockCount(product, selectedColor)
     : (currentColorStock[selectedSize] ?? 0);
   const visibleSizes = noSize ? [] : SIZES.filter((s) => isSizeVisible(currentColorStock, s));
   const manualSoldOut = isManualSoldOut(product);
-  const isTotalOut = manualSoldOut || (noSize
+  const colorManualSoldOut = isColorManualSoldOut(product, selectedColor);
+  const isTotalOut = manualSoldOut || colorManualSoldOut || (noSize
     ? productColors.length > 0 && !selectedColor
-      ? productColors.every((c) => getNoSizeStockCount(product, c) <= 0)
+      ? productColors.every((c) => isColorManualSoldOut(product, c) || getNoSizeStockCount(product, c) <= 0)
       : activeStock <= 0
     : productColors.length > 0 && !selectedColor
     ? productColors.every((c) => {
+        if (isColorManualSoldOut(product, c)) return true;
         const cs = getStockForColor(product.stock, c);
         const vs = SIZES.filter((s) => isSizeVisible(cs, s));
         return vs.length === 0 || vs.every((s) => (cs[s] ?? 0) <= 0);
@@ -421,8 +435,9 @@ export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, fo
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {colors.map((c) => {
-                    const active = selectedColor === c;
-                    return (
+                  const active = selectedColor === c;
+                  const cSoldOut = isColorManualSoldOut(product, c);
+                  return (
                       <button key={c} type="button" onClick={() => {
                       setSelectedColor(c);
                         const cleanC = c.trim().toLowerCase();
@@ -436,8 +451,8 @@ export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, fo
                         if (mappedIdx !== -1) {
                           setActiveImgIdx(mappedIdx);
                         }
-                    }} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${active ? 'border-zinc-950 bg-zinc-950 text-white' : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-400'}`}>
-                        {c}
+                    }} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${active ? 'border-zinc-950 bg-zinc-950 text-white' : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-400'} ${cSoldOut ? 'line-through opacity-55' : ''}`}>
+                        {c}{cSoldOut ? ' (Habis)' : ''}
                       </button>
                     );
                   })}
