@@ -3083,7 +3083,6 @@ export default function App() {
 
             {cart.length > 0 && (
               <div className="border-t border-zinc-200 pt-4 mt-4 space-y-2.5">
-{false && (
                 <div className="flex gap-2">
                   <input
                     type="text"
@@ -3097,19 +3096,14 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      if (promoInput.trim().toUpperCase() === 'OFFICIALWS') {
-                        setPromoApplied(true);
-                      } else {
-                        setPromoApplied(false);
-                        if (promoInput.trim()) alert('Kode promo tidak valid!');
-                      }
+                      setPromoApplied(false);
+                  if (promoInput.trim()) alert('Kode promo tidak valid!');
                     }}
                     className="px-4 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-semibold transition cursor-pointer"
                   >
                     Pakai
                   </button>
                 </div>
-)}
                 <input type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Nama penerima..." className="w-full bg-zinc-50 border border-zinc-200 focus:border-zinc-900 rounded-xl px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none" />
                 <input type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="No. HP / WhatsApp penerima..." className="w-full bg-zinc-50 border border-zinc-200 focus:border-zinc-900 rounded-xl px-3 py-2 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none" />
                 <div className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-2.5 space-y-2">
@@ -3232,7 +3226,7 @@ export default function App() {
                     <span>Ongkir {selectedShipping ? `(${selectedShipping.courier} ${selectedShipping.service})` : ''}</span>
                     <span className="text-zinc-900 font-medium">{selectedShipping ? formatRupiah(shippingCost) : 'Pilih tujuan'}</span>
                   </div>
-{false && promoApplied && <div className="flex justify-between text-emerald-700 font-medium"><span>Diskon OFFICIALWS (5%)</span><span>-{formatRupiah(discount)}</span></div>}
+{promoApplied && <div className="flex justify-between text-emerald-700 font-medium"><span>Diskon OFFICIALWS (5%)</span><span>-{formatRupiah(discount)}</span></div>}
                   <div className="flex justify-between text-sm font-bold text-zinc-950 pt-1.5 border-t border-zinc-200"><span>Total Bayar</span><span className="font-display text-base">{formatRupiah(total)}</span></div>
                 </div>
                 {isOngkirQuotaExhausted && (
