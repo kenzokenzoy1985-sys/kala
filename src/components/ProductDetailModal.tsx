@@ -110,10 +110,60 @@ const renderFormattedDescription = (raw: string) => {
 
 export type SizeKey = 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL';
 export const SIZES: SizeKey[] = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+export type ColorStockMap = Record<string, StockMap>;
+export type ProductStock = StockMap | ColorStockMap;
+
+export const DEFAULT_FLAT_STOCK: StockMap = {
+  XS: -1,
+  S: 5,
+  M: 10,
+  L: 10,
+  XL: 5,
+  XXL: -1,
+};
+
 export const isSizeVisible = (stock: Partial<Record<SizeKey, number>> | undefined, sz: SizeKey): boolean => {
   const val = stock?.[sz];
   if (val === undefined || val === null) return sz !== 'XS' && sz !== 'XXL';
   return val >= 0;
+};
+
+export const isPerColorStock = (stock: any): stock is ColorStockMap => {
+  if (!stock || typeof stock !== 'object') return false;
+  return !SIZES.some((sz) => typeof stock[sz] === 'number');
+};
+
+export const getStockForColor = (stock: any, color?: string): StockMap => {
+  if (!stock || typeof stock !== 'object') {
+    return { XS: -1, S: 0, M: 0, L: 0, XL: 0, XXL: -1 };
+  }
+  if (isPerColorStock(stock)) {
+    const target =
+      color && stock[color]
+        ? stock[color]
+        : color
+        ? Object.entries(stock).find(([k]) => k.trim().toLowerCase() === color.trim().toLowerCase())?.[1]
+        : undefined;
+    if (target && typeof target === 'object') {
+      return {
+        XS: typeof target.XS === 'number' ? target.XS : -1,
+        S: typeof target.S === 'number' ? target.S : 0,
+        M: typeof target.M === 'number' ? target.M : 0,
+        L: typeof target.L === 'number' ? target.L : 0,
+        XL: typeof target.XL === 'number' ? target.XL : 0,
+        XXL: typeof target.XXL === 'number' ? target.XXL : -1,
+      };
+    }
+    return { XS: -1, S: 0, M: 0, L: 0, XL: 0, XXL: -1 };
+  }
+  return {
+    XS: typeof stock.XS === 'number' ? stock.XS : -1,
+    S: typeof stock.S === 'number' ? stock.S : 0,
+    M: typeof stock.M === 'number' ? stock.M : 0,
+    L: typeof stock.L === 'number' ? stock.L : 0,
+    XL: typeof stock.XL === 'number' ? stock.XL : 0,
+    XXL: typeof stock.XXL === 'number' ? stock.XXL : -1,
+  };
 };
 export type StockMap = Record<SizeKey, number>;
 
@@ -128,7 +178,7 @@ export interface Product {
   image: string;
   images?: string[];
   description: string;
-  stock: StockMap;
+  stock: any;
   colors?: string[];
 }
 
@@ -175,28 +225,48 @@ export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, fo
   const [activeImgIdx, setActiveImgIdx] = useState(0);
   const [selectedSize, setSelectedSize] = useState<SizeKey>('M');
   const [selectedColor, setSelectedColor] = useState<string>('');
-
   useEffect(() => {
     if (!product) return;
     setActiveImgIdx(0);
-const vis = SIZES.filter((s) => isSizeVisible(product.stock, s));
-    setSelectedSize(vis.find((s) => (product.stock?.[s] ?? 0) > 0) || vis[0] || 'M');
     setSelectedColor('');
+    const baseStock = getStockForColor(product.stock);
+    const vis = SIZES.filter((s) => isSizeVisible(baseStock, s));
+    setSelectedSize(vis.find((s) => (baseStock[s] ?? 0) > 0) || vis[0] || 'M');
     setQuantity(1);
   }, [product]);
 
   useEffect(() => {
-    const maxS = product?.stock?.[selectedSize] ?? 0;
+    if (!product) return;
+    const cStock = getStockForColor(product.stock, selectedColor);
+    const vis = SIZES.filter((s) => isSizeVisible(cStock, s));
+    if (vis.length > 0 && !vis.includes(selectedSize)) {
+      setSelectedSize(vis.find((s) => (cStock[s] ?? 0) > 0) || vis[0]);
+    }
+  }, [product, selectedColor]);
+
+  useEffect(() => {
+    if (!product) return;
+    const cStock = getStockForColor(product.stock, selectedColor);
+    const maxS = cStock[selectedSize] ?? 0;
     setQuantity((q) => (maxS > 0 ? Math.min(Math.max(1, q), maxS) : 1));
-  }, [product, selectedSize]);
+  }, [product, selectedColor, selectedSize]);
 
   if (!product) return null;
-
   const images = product.images?.length ? product.images : product.image ? [product.image] : [];
   const origPrice = product.originalPrice ?? (product as any).original_price;
-  const activeStock = product.stock?.[selectedSize] ?? 0;
-  const visibleSizes = SIZES.filter((s) => isSizeVisible(product.stock, s));
-  const isTotalOut = visibleSizes.length === 0 || visibleSizes.every((s) => (product.stock?.[s] ?? 0) <= 0);
+  const productColors = (product.colors || []).filter(Boolean);
+  const needsColorChoice = productColors.length > 0 && !selectedColor;
+  const currentColorStock = getStockForColor(product.stock, selectedColor);
+  const activeStock = needsColorChoice ? 0 : (currentColorStock[selectedSize] ?? 0);
+  const visibleSizes = SIZES.filter((s) => isSizeVisible(currentColorStock, s));
+  const isTotalOut =
+    productColors.length > 0 && !selectedColor
+      ? productColors.every((c) => {
+          const cs = getStockForColor(product.stock, c);
+          const vs = SIZES.filter((s) => isSizeVisible(cs, s));
+          return vs.length === 0 || vs.every((s) => (cs[s] ?? 0) <= 0);
+        })
+      : visibleSizes.length === 0 || visibleSizes.every((s) => (currentColorStock[s] ?? 0) <= 0);
   const safeQty = activeStock > 0 ? Math.min(Math.max(1, quantity), activeStock) : 1;
   const colors = product.colors || [];
 
@@ -329,7 +399,7 @@ const vis = SIZES.filter((s) => isSizeVisible(product.stock, s));
               </div>
               <div className="grid grid-cols-4 gap-2">
                 {SIZES.map((sz) => {
-                  const disabled = (product.stock?.[sz] ?? 0) <= 0;
+                  const disabled = (currentColorStock[sz] ?? 0) <= 0;
                   const active = selectedSize === sz && !disabled;
                   return (
                     <button key={sz} type="button" disabled={disabled} onClick={() => setSelectedSize(sz)} className={`py-2.5 rounded-xl text-xs font-semibold border transition ${disabled ? 'border-zinc-100 bg-zinc-50 text-zinc-300 line-through cursor-not-allowed' : active ? 'border-zinc-950 bg-zinc-950 text-white cursor-pointer' : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 cursor-pointer'}`}>
