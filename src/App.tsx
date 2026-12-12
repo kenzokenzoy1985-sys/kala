@@ -1224,9 +1224,9 @@ export default function App() {
     const isJabo = /(JAKARTA|BOGOR|DEPOK|TANGERANG|BEKASI)/i.test(`${selectedDest.city_name} ${selectedDest.label}`);
     if (isJabo) {
       const flatOpt = [{
-        courier: 'J&T',
-        service: 'Reguler',
-        description: 'J&T Express (Reguler Jabodetabek)',
+        courier: 'JABODETABEK',
+        service: 'Flat Rate',
+        description: 'Reguler Jabodetabek (JNE / J&T / SiCepat)',
         cost: 10000,
         etd: '1-2 hari',
         isJabodetabek: true,
@@ -1238,9 +1238,9 @@ export default function App() {
     }
     if (selectedDest.id === -999) {
       const fallbackOpt = [{
-        courier: 'J&T',
-        service: 'Reguler (Estimasi)',
-        description: 'J&T Express (Tarif standar luar Jabodetabek)',
+        courier: 'REGULER',
+        service: 'Estimasi (Konfirmasi Admin)',
+        description: 'Tarif standar luar Jabodetabek',
         cost: 20000,
         etd: '2-5 hari',
       }];
@@ -1251,7 +1251,7 @@ export default function App() {
     }
     const cacheKey = `${selectedDest.id}_${totalCartWeight}`;
     try {
-      const saved = JSON.parse(localStorage.getItem('ws_ongkir_cache_v3') || '{}');
+      const saved = JSON.parse(localStorage.getItem('ws_ongkir_cache_v2') || '{}');
       if (Array.isArray(saved[cacheKey]) && saved[cacheKey].length > 0) {
         setShippingOptions(saved[cacheKey]);
         setSelectedShipping(saved[cacheKey][0]);
@@ -1267,39 +1267,38 @@ export default function App() {
       .then((r) => r.json())
       .then((json) => {
         if (cancelled) return;
-        const rawOpts = Array.isArray(json.data) ? json.data : [];
-        const opts = rawOpts.filter((o: any) => /j&t|jnt/i.test(`${o?.courier || ''} ${o?.code || ''} ${o?.name || ''} ${o?.service || ''} ${o?.description || ''}`));
+        const opts = Array.isArray(json.data) ? json.data : [];
         if (opts.length === 0) {
           const fallbackOpt = [{
-        courier: 'J&T',
-        service: 'Reguler (Estimasi)',
-        description: 'J&T Express (Tarif standar luar Jabodetabek)',
-        cost: 20000,
-        etd: '2-5 hari',
-      }];
+            courier: 'REGULER',
+            service: 'Estimasi (Konfirmasi Admin)',
+            description: 'Tarif standar luar Jabodetabek',
+            cost: 20000,
+            etd: '2-5 hari',
+          }];
           setShippingOptions(fallbackOpt);
           setSelectedShipping(fallbackOpt[0]);
           setIsOngkirQuotaExhausted(true);
-            setShippingError('Layanan J&T belum menjangkau kecamatan ini, menggunakan tarif estimasi.');
+            setShippingError('Kuota cek ongkir otomatis hari ini penuh. Silakan lanjut pemesanan via WhatsApp admin.');
         } else {
           setShippingOptions(opts);
           setSelectedShipping(opts[0]);
           try {
-            const saved = JSON.parse(localStorage.getItem('ws_ongkir_cache_v3') || '{}');
+            const saved = JSON.parse(localStorage.getItem('ws_ongkir_cache_v2') || '{}');
             saved[cacheKey] = opts;
-            localStorage.setItem('ws_ongkir_cache_v3', JSON.stringify(saved));
+            localStorage.setItem('ws_ongkir_cache_v2', JSON.stringify(saved));
           } catch {}
         }
       })
       .catch(() => {
         if (!cancelled) {
           const fallbackOpt = [{
-        courier: 'J&T',
-        service: 'Reguler (Estimasi)',
-        description: 'J&T Express (Tarif standar luar Jabodetabek)',
-        cost: 20000,
-        etd: '2-5 hari',
-      }];
+            courier: 'REGULER',
+            service: 'Estimasi (Konfirmasi Admin)',
+            description: 'Tarif standar luar Jabodetabek',
+            cost: 20000,
+            etd: '2-5 hari',
+          }];
           setShippingOptions(fallbackOpt);
           setSelectedShipping(fallbackOpt[0]);
           setShippingError('Menggunakan tarif estimasi luar Jabodetabek.');
@@ -3175,7 +3174,7 @@ export default function App() {
                 </div>
                 {isOngkirQuotaExhausted && (
                   <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] leading-relaxed">
-                    <p className="font-semibold">Area ini memakai tarif estimasi J&T.</p>
+                    <p className="font-semibold">Cek ongkir otomatis sedang penuh hari ini.</p>
                     <p className="mt-0.5">Silakan klik tombol <strong>WhatsApp</strong> di bawah untuk konfirmasi ongkir &amp; pembayaran langsung dengan admin.</p>
                   </div>
                 )}
