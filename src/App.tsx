@@ -1224,9 +1224,9 @@ export default function App() {
     const isJabo = /(JAKARTA|BOGOR|DEPOK|TANGERANG|BEKASI)/i.test(`${selectedDest.city_name} ${selectedDest.label}`);
     if (isJabo) {
       const flatOpt = [{
-        courier: 'JABODETABEK',
-        service: 'Flat Rate',
-        description: 'Reguler Jabodetabek (JNE / J&T / SiCepat)',
+        courier: 'J&T',
+        service: 'Reguler',
+        description: 'J&T Express (Reguler Jabodetabek)',
         cost: 10000,
         etd: '1-2 hari',
         isJabodetabek: true,
@@ -1238,9 +1238,9 @@ export default function App() {
     }
     if (selectedDest.id === -999) {
       const fallbackOpt = [{
-        courier: 'REGULER',
-        service: 'Estimasi (Konfirmasi Admin)',
-        description: 'Tarif standar luar Jabodetabek',
+        courier: 'J&T',
+        service: 'Reguler (Estimasi)',
+        description: 'J&T Express (Tarif standar luar Jabodetabek)',
         cost: 20000,
         etd: '2-5 hari',
       }];
@@ -1251,7 +1251,7 @@ export default function App() {
     }
     const cacheKey = `${selectedDest.id}_${totalCartWeight}`;
     try {
-      const saved = JSON.parse(localStorage.getItem('ws_ongkir_cache_v2') || '{}');
+      const saved = JSON.parse(localStorage.getItem('ws_ongkir_cache_v3') || '{}');
       if (Array.isArray(saved[cacheKey]) && saved[cacheKey].length > 0) {
         setShippingOptions(saved[cacheKey]);
         setSelectedShipping(saved[cacheKey][0]);
@@ -1267,15 +1267,16 @@ export default function App() {
       .then((r) => r.json())
       .then((json) => {
         if (cancelled) return;
-        const opts = Array.isArray(json.data) ? json.data : [];
+        const rawOpts = Array.isArray(json.data) ? json.data : [];
+        const opts = rawOpts.filter((o: any) => /j&t|jnt/i.test(`${o?.courier || ''} ${o?.code || ''} ${o?.name || ''} ${o?.service || ''} ${o?.description || ''}`));
         if (opts.length === 0) {
           const fallbackOpt = [{
-            courier: 'REGULER',
-            service: 'Estimasi (Konfirmasi Admin)',
-            description: 'Tarif standar luar Jabodetabek',
-            cost: 20000,
-            etd: '2-5 hari',
-          }];
+        courier: 'J&T',
+        service: 'Reguler (Estimasi)',
+        description: 'J&T Express (Tarif standar luar Jabodetabek)',
+        cost: 20000,
+        etd: '2-5 hari',
+      }];
           setShippingOptions(fallbackOpt);
           setSelectedShipping(fallbackOpt[0]);
           setIsOngkirQuotaExhausted(true);
@@ -1284,21 +1285,21 @@ export default function App() {
           setShippingOptions(opts);
           setSelectedShipping(opts[0]);
           try {
-            const saved = JSON.parse(localStorage.getItem('ws_ongkir_cache_v2') || '{}');
+            const saved = JSON.parse(localStorage.getItem('ws_ongkir_cache_v3') || '{}');
             saved[cacheKey] = opts;
-            localStorage.setItem('ws_ongkir_cache_v2', JSON.stringify(saved));
+            localStorage.setItem('ws_ongkir_cache_v3', JSON.stringify(saved));
           } catch {}
         }
       })
       .catch(() => {
         if (!cancelled) {
           const fallbackOpt = [{
-            courier: 'REGULER',
-            service: 'Estimasi (Konfirmasi Admin)',
-            description: 'Tarif standar luar Jabodetabek',
-            cost: 20000,
-            etd: '2-5 hari',
-          }];
+        courier: 'J&T',
+        service: 'Reguler (Estimasi)',
+        description: 'J&T Express (Tarif standar luar Jabodetabek)',
+        cost: 20000,
+        etd: '2-5 hari',
+      }];
           setShippingOptions(fallbackOpt);
           setSelectedShipping(fallbackOpt[0]);
           setShippingError('Menggunakan tarif estimasi luar Jabodetabek.');
