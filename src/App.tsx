@@ -135,6 +135,19 @@ export default function App() {
       window.location.pathname === '/admin'
   );
   useEffect(() => {
+    const onAdminShortcut = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        if (window.location.hash !== "#admin") {
+          window.location.hash = "#admin";
+        }
+      }
+    };
+    window.addEventListener("keydown", onAdminShortcut);
+    return () => window.removeEventListener("keydown", onAdminShortcut);
+  }, []);
+
+  useEffect(() => {
     try {
       Object.keys(localStorage).forEach((k) => { if (/admin|auth-token/i.test(k)) localStorage.removeItem(k); });
       Object.keys(sessionStorage).forEach((k) => { if (/admin|auth-token/i.test(k)) sessionStorage.removeItem(k); });
