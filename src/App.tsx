@@ -2453,31 +2453,36 @@ export default function App() {
                             </div>
                           );
                         })()}
-                        <button
-                          onClick={() => handleUpdateStock(item.id)}
-                          disabled={savingStockId === item.id}
-                          className="px-3 py-1.5 bg-neutral-900 text-white text-xs font-semibold rounded-lg hover:bg-neutral-700 flex items-center gap-1.5 disabled:opacity-50"
-                        >
-                          <Save className="w-3.5 h-3.5" />
-                          {savingStockId === item.id
-                            ? 'Menyimpan...'
-                            : 'Simpan Stok'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleSoldOut(item)}
-                          disabled={savingStockId === item.id}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer disabled:opacity-50 ${
-                            isManualSoldOut(item)
-                              ? 'bg-red-600 hover:bg-red-700 text-white border-red-600'
-                              : 'bg-white hover:bg-neutral-100 text-neutral-700 border-neutral-300'
-                          }`}
-                        >
-                          {isManualSoldOut(item) ? '✓ Sold Out' : 'Sold Out'}
-                        </button>
-                        <button type="button" onClick={() => setEditingProduct(item)} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-300 hover:bg-neutral-100 text-xs font-medium text-neutral-700 transition cursor-pointer">
-                          <Pencil className="w-3.5 h-3.5" /> Edit
-                        </button>
+                        <div className="flex items-center justify-end gap-2 ml-auto shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateStock(item.id)}
+                            disabled={savingStockId === item.id}
+                            className="h-8 px-3 rounded-lg bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                          >
+                            <Save className="w-3.5 h-3.5" />
+                            {savingStockId === item.id ? 'Menyimpan...' : 'Simpan Stok'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSoldOut(item)}
+                            disabled={savingStockId === item.id}
+                            className={`h-8 px-3 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50 ${
+                              isManualSoldOut(item)
+                                ? 'bg-red-600 hover:bg-red-700 text-white border-red-600'
+                                : 'bg-white hover:bg-neutral-100 text-neutral-700 border-neutral-300'
+                            }`}
+                          >
+                            {isManualSoldOut(item) ? '✓ Sold Out' : 'Sold Out'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingProduct(item)}
+                            className="h-8 px-3 rounded-lg bg-white border border-neutral-300 hover:bg-neutral-100 text-xs font-semibold text-neutral-700 inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" /> Edit
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
