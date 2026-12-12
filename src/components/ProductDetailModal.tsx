@@ -2,16 +2,16 @@ import { useState, useEffect, useRef } from 'react';
 import { X, ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react';
 
 const renderFormattedDescription = (raw: string) => {
-  const normalized = raw
+  const normalized = (raw || "")
+    .replace(/\*\*/g, "")
     .replace(/\r\n/g, "\n")
-    .replace(/\s*(DETAIL UKURAN)\s*/gi, "\n$1\n")
-    .replace(/\s+(?=(?:S|M|L|XL|XXL)\s*:\s*Lingkar)/gi, "\n")
-    .replace(/(cm)\s*(?=(?:S|M|L|XL|XXL)\s*:)/gi, "$1\n");
+    .replace(/\s+(?=(?:XS|S|M|L|XL|XXL)\s*:\s*(?:Lingkar|LD))/gi, "\n")
+    .replace(/(cm)\s+(?=(?:XS|S|M|L|XL|XXL)\s*:)/gi, "$1\n");
 
   const lines = normalized
     .split("\n")
     .map((l) => l.trim())
-    .filter((l) => l && l !== "-" && l !== "•" && l !== "*");
+    .filter((l) => l && l !== "-" && l !== "•" && l !== "*" && l !== ":");
 
   type Block =
     | { type: "paragraph"; text: string }
@@ -20,26 +20,34 @@ const renderFormattedDescription = (raw: string) => {
 
   const blocks: Block[] = [];
   const sizes: { size: string; detail: string }[] = [];
-  let inSizeSection = false;
 
   for (const line of lines) {
-    if (/^detail\s+ukuran\s*:?$/i.test(line)) {
-      inSizeSection = true;
+    if (/^(?:[-•*]\s*)?(?:detail\s+ukuran|size\s+chart|panduan\s+ukuran|ukuran)\s*:?$/i.test(line)) {
       continue;
     }
 
-    const sizeMatch = line.match(/^(?:[-•*]\s*)?(S|M|L|XL|XXL)\s*[:\-–]\s*(.+)$/i);
-    if (sizeMatch && (inSizeSection || /lingkar|panjang|ld\b/i.test(sizeMatch[2]))) {
-      inSizeSection = true;
+    const sizeMatch = line.match(
+      /^(?:[-•*]\s*)?(?:size\s+|ukuran\s+)?(XS|S|M|L|XL|XXL)\s*(?::|-|\(|\|)\s*(.+)$/i
+    );
+    if (sizeMatch) {
       sizes.push({
         size: sizeMatch[1].toUpperCase(),
-        detail: sizeMatch[2].trim(),
+        detail: sizeMatch[2].replace(/\)$/, "").trim(),
       });
       continue;
     }
 
-    if (inSizeSection) {
-      inSizeSection = false;
+    const lengthMatch = line.match(
+      /^(?:[-•*]\s*)?(?:panjang(?:\s+baju)?|p)\s*:?\s*(±?\s*\d+\s*cm.*)$/i
+    );
+    if (lengthMatch && sizes.length > 0) {
+      const lenVal = lengthMatch[1].trim();
+      for (const s of sizes) {
+        if (!/panjang|\bp\b/i.test(s.detail)) {
+          s.detail = `${s.detail} | Panjang ${lenVal}`;
+        }
+      }
+      continue;
     }
 
     const specMatch = line.match(/^[-•*]\s*([^:]{2,28})\s*:\s*(.+)$/);
@@ -52,7 +60,7 @@ const renderFormattedDescription = (raw: string) => {
       continue;
     }
 
-    const bulletMatch = line.match(/^[-•*]\s+(.+)$/);
+    const bulletMatch = line.match(/^[-•*]\s*(.+)$/);
     if (bulletMatch) {
       blocks.push({
         type: "bullet",
