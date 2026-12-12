@@ -114,7 +114,7 @@ export default async function handler(req, res) {
         body: JSON.stringify({
           origin_area_id: originId,
           destination_area_id: destId,
-          couriers: "jne,jnt,sicepat",
+          couriers: "jnt",
           items: [
             {
               name: "WS.STORE Essential Wear",
@@ -132,6 +132,7 @@ export default async function handler(req, res) {
 
       const pricing = Array.isArray(rateJson.pricing) ? rateJson.pricing : [];
       const formatted = pricing
+      .filter((r) => /jnt|j&t/i.test(`${r.courier_code || ""} ${r.courier_name || ""}`))
         .filter((r) => Number(r.price) > 0)
         .map((r) => ({
           courier: String(r.courier_code || r.courier_name || "").toUpperCase(),

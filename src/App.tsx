@@ -1280,7 +1280,7 @@ export default function App() {
           setShippingOptions(fallbackOpt);
           setSelectedShipping(fallbackOpt[0]);
           setIsOngkirQuotaExhausted(true);
-            setShippingError('Kuota cek ongkir otomatis hari ini penuh. Silakan lanjut pemesanan via WhatsApp admin.');
+            setShippingError('Layanan J&T belum menjangkau kecamatan ini, menggunakan tarif estimasi.');
         } else {
           setShippingOptions(opts);
           setSelectedShipping(opts[0]);
@@ -3175,7 +3175,7 @@ export default function App() {
                 </div>
                 {isOngkirQuotaExhausted && (
                   <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] leading-relaxed">
-                    <p className="font-semibold">Cek ongkir otomatis sedang penuh hari ini.</p>
+                    <p className="font-semibold">Area ini memakai tarif estimasi J&T.</p>
                     <p className="mt-0.5">Silakan klik tombol <strong>WhatsApp</strong> di bawah untuk konfirmasi ongkir &amp; pembayaran langsung dengan admin.</p>
                   </div>
                 )}
