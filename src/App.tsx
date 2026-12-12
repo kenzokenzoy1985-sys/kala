@@ -2378,6 +2378,7 @@ export default function App() {
                   .sort((a, b) => sortBy === 'price-asc' ? a.price - b.price : sortBy === 'price-desc' ? b.price - a.price : 0)
                   .map((product) => {
                     void setSelectedSizes;
+            void setSelectedColors;
                     const colors = (product.colors || []).filter(Boolean);
             const activeColor = selectedColors[product.id] || '';
             const cardHasColors = colors.length > 0;
@@ -2430,7 +2431,7 @@ export default function App() {
                             )}
                           </div>
 
-                          <div className="p-3.5 sm:p-4 pb-2">
+                          <div className="p-3.5 sm:p-4">
                             <h3 className="font-semibold text-xs sm:text-[15px] text-zinc-900 leading-snug mb-1 group-hover:text-black transition-colors line-clamp-1">
                               {product.name}
                             </h3>
@@ -2447,25 +2448,7 @@ export default function App() {
                           </div>
                         </div>
 
-                        {colors.length > 0 && (
-                          <div className="px-3.5 sm:px-4 pb-3.5 pt-1 flex flex-wrap gap-1.5">
-                            {colors.map((c) => {
-                              return (
-                                <span
-                                  key={c}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setSelectedColors((p) => ({ ...p, [product.id]: c }));
-                                  }}
-                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-medium border transition ${activeColor === c ? 'border-zinc-950 bg-zinc-950 text-white' : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-400'}`}
-                                >
-                                  {c}
-                                </span>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </article>
+                        </article>
                     );
                   })}
               </div>
