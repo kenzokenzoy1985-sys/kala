@@ -886,7 +886,20 @@ export default function App() {
             setVerifiedProofTotal(null);
             return;
           }
-          setProofPreview(dataUrl);
+          const proofCanvas = document.createElement('canvas');
+      const maxProofDim = 900;
+      const proofScale = Math.min(1, maxProofDim / Math.max(img.width, img.height));
+      proofCanvas.width = Math.round(img.width * proofScale);
+      proofCanvas.height = Math.round(img.height * proofScale);
+      const proofCtx = proofCanvas.getContext('2d');
+      if (proofCtx) {
+        proofCtx.fillStyle = '#FFFFFF';
+        proofCtx.fillRect(0, 0, proofCanvas.width, proofCanvas.height);
+        proofCtx.drawImage(img, 0, 0, proofCanvas.width, proofCanvas.height);
+        setProofPreview(proofCanvas.toDataURL('image/jpeg', 0.72));
+      } else {
+        setProofPreview(dataUrl);
+      }
           setVerifiedProofTotal(total);
         } catch {
           alert('Gagal membaca gambar bukti transfer. Coba upload ulang screenshot yang lebih jelas.');
