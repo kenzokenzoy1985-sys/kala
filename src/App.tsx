@@ -232,7 +232,7 @@ export default function App() {
           try {
             const cachedSearches = JSON.parse(localStorage.getItem('ws_dest_search_v2') || '{}');
             cachedSearches[ql] = remote;
-            localStorage.setItem('ws_dest_search_v2', JSON.stringify(cachedSearches));
+            const trimmedSearches = Array.isArray(cachedSearches) ? cachedSearches.slice(0, 25) : Object.fromEntries(Object.entries(cachedSearches || {}).slice(-25)); localStorage.setItem('ws_dest_search_v2', JSON.stringify(trimmedSearches));
           } catch {}
         } else {
           // Anti-limit fallback option so customer is never stuck
@@ -360,7 +360,7 @@ export default function App() {
       setIsLoadingProducts(false);
       return;
     }
-    setIsLoadingProducts(true);
+    if (products.length === 0) setIsLoadingProducts(true);
     const { data, error } = await supabase
       .from('products')
       .select('*')
@@ -573,28 +573,30 @@ export default function App() {
     const target = products.find((p) => p.id === id);
     if (target) {
       const urls = [
-        target.image,
-        ...(target.images || []),
-        ...Object.values((target as any).color_images || {}),
-      ].filter(Boolean) as string[];
-      const paths = Array.from(
-        new Set(
-          urls
-            .map((u) => u.split('/product-images/')[1]?.split('?')[0])
-            .filter(Boolean)
-        )
-      );
-      if (paths.length) {
-        await supabase.storage.from('product-images').remove(paths);
-      }
-    }
+      target.image,
+      ...(target.images || []),
+      ...Object.values((target as any).color_images || {}),
+    ].filter(Boolean) as string[];
+    const paths = Array.from(
+      new Set(
+        urls
+          .map((u) => u.split('/product-images/')[1]?.split('?')[0])
+          .filter(Boolean)
+      )
+    );
+
+    const prevProducts = products;
+    setProducts((prev) => prev.filter((p) => p.id !== id));
+    setCart((prev) => prev.filter((c) => c.id !== id));
 
     const { error } = await supabase.from('products').delete().eq('id', id);
     if (error) {
+      setProducts(prevProducts);
       alert('Gagal menghapus: ' + error.message);
-    } else {
-      await fetchProducts();
+    } else if (paths.length) {
+      void supabase.storage.from('product-images').remove(paths);
     }
+  };
   };
 
   const filteredProducts = useMemo(() => {
@@ -1518,7 +1520,7 @@ export default function App() {
                               draggingIdx === idx ? "shadow-xl ring-2 ring-black" : "transition-transform"
                             }`}
                           >
-                            <img
+                            <img loading="lazy" decoding="async"
                               src={src}
                               alt={`Preview ${idx + 1}`}
                               draggable={false}
@@ -1768,7 +1770,7 @@ export default function App() {
                     <div key={item.id} className="py-4 space-y-3">
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={item.image}
                             alt={item.name}
                             className="w-12 h-14 object-cover rounded-lg bg-neutral-100 shrink-0"
@@ -2184,12 +2186,12 @@ export default function App() {
                       <article
                         key={product.id}
                         onClick={() => setSelectedProductModal(product)}
-                        className="group rounded-2xl bg-white/90 backdrop-blur-sm border border-zinc-200 hover:border-zinc-400 shadow-[0_4px_20px_rgba(0,0,0,0.04)] hover:shadow-[0_10px_30px_rgba(0,0,0,0.08)] transition-all duration-300 overflow-hidden flex flex-col justify-between cursor-pointer"
+                        className="group rounded-2xl bg-white border border-zinc-200 hover:border-zinc-400 shadow-[0_4px_20px_rgba(0,0,0,0.04)] hover:shadow-[0_10px_30px_rgba(0,0,0,0.08)] transition-all duration-300 overflow-hidden flex flex-col justify-between cursor-pointer"
                       >
                         <div>
                           <div className="relative aspect-[4/5] bg-zinc-100 border-b border-zinc-200/80 overflow-hidden">
                             {images[0] ? (
-                              <img
+                              <img loading="lazy" decoding="async"
                                 src={images[0]}
                                 alt={product.name}
                                 className={`w-full h-full object-contain bg-zinc-100 transition duration-500 ${images[1] ? 'group-hover:opacity-0' : 'group-hover:scale-105'}`}
@@ -2198,7 +2200,7 @@ export default function App() {
                               <div className="w-full h-full flex items-center justify-center text-xs text-zinc-400">No Image</div>
                             )}
                             {images[1] && (
-                              <img
+                              <img loading="lazy" decoding="async"
                                 src={images[1]}
                                 alt={`${product.name} - 2`}
                                 className="absolute inset-0 w-full h-full object-contain bg-zinc-100 opacity-0 group-hover:opacity-100 group-hover:scale-105 transition duration-500"
@@ -2357,7 +2359,7 @@ export default function App() {
                             onChange={() => toggleCartItem(item.id, item.size, item.color || '')}
                             className="mt-1.5 w-4 h-4 accent-zinc-950 rounded shrink-0 cursor-pointer"
                           />
-                          <img src={thumb} alt={item.name} className="w-16 h-20 rounded-xl object-cover bg-zinc-100 border border-zinc-200 shrink-0" />
+                          <img loading="lazy" decoding="async" src={thumb} alt={item.name} className="w-16 h-20 rounded-xl object-cover bg-zinc-100 border border-zinc-200 shrink-0" />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-start justify-between gap-2">
                               <h4 className="text-xs sm:text-sm font-semibold text-zinc-950 truncate">{item.name}</h4>
@@ -2641,7 +2643,7 @@ export default function App() {
 
                   {paymentMethod === 'qris' && (
                     <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-3 flex flex-col items-center">
-                      <img src="/qris.png" alt="QRIS WS.STORE" className="w-full max-w-[240px] rounded-lg object-contain bg-white p-2 border border-zinc-100" />
+                      <img loading="lazy" decoding="async" src="/qris.png" alt="QRIS WS.STORE" className="w-full max-w-[240px] rounded-lg object-contain bg-white p-2 border border-zinc-100" />
                       <p className="text-[11px] text-zinc-500 mt-2 text-center">Scan kode di atas pakai aplikasi bank atau e-wallet apa saja</p>
                       <a href="/qris.png" download="QRIS-WS-STORE.png" className="mt-2.5 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-[11px] font-semibold transition">
                         <Download className="w-3.5 h-3.5" /> Simpan Gambar QRIS
@@ -2678,7 +2680,7 @@ export default function App() {
                   <label className="block text-xs font-medium text-zinc-700">Upload Bukti Transfer (Wajib)</label>
                   <label className="flex flex-col items-center justify-center w-full border-2 border-dashed border-zinc-300 hover:border-zinc-900 rounded-xl p-4 cursor-pointer bg-zinc-50 transition">
                     {proofPreview ? (
-                      <img src={proofPreview} alt="Bukti Transfer" className="max-h-44 rounded-lg object-contain" />
+                      <img loading="lazy" decoding="async" src={proofPreview} alt="Bukti Transfer" className="max-h-44 rounded-lg object-contain" />
                     ) : (
                       <div className="text-center space-y-1">
                         <Upload className="w-5 h-5 text-zinc-700 mx-auto" />

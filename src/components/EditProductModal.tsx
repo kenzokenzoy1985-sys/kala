@@ -64,6 +64,25 @@ export function EditProductModal({ product, onClose, supabase, onUpdated }: Edit
         })
         .eq('id', product.id);
       if (error) throw error;
+
+      const keepUrls = new Set([
+        product.image,
+        ...(product.images || []),
+        ...Object.values(cleanedColorImages || {}),
+      ].filter(Boolean));
+      const oldColorUrls = Object.values((product as any).color_images || {}).filter(Boolean) as string[];
+      const orphanPaths = Array.from(
+        new Set(
+          oldColorUrls
+            .filter((u) => !keepUrls.has(u))
+            .map((u) => u.split('/product-images/')[1]?.split('?')[0])
+            .filter(Boolean)
+        )
+      );
+      if (orphanPaths.length) {
+        void supabase.storage.from('product-images').remove(orphanPaths);
+      }
+
       onUpdated({
         ...product,
         name: name.trim(),
@@ -71,8 +90,9 @@ export function EditProductModal({ product, onClose, supabase, onUpdated }: Edit
         originalPrice: numOrig || undefined,
         tag: tag.trim() || undefined,
         colors: parsedColors,
+        color_images: cleanedColorImages,
         description: description.trim(),
-      });
+      } as any);
       onClose();
     } catch (err) {
       console.error(err);
