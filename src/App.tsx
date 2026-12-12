@@ -894,11 +894,28 @@ export default function App() {
           proof_url: proofPreview,
           status: 'pending',
         }]);
-        const stockChanges: Record<string, any> = {};
-    selectedCart.forEach((item) => {
+        const latestStockById: Record<string, any> = {};
+    if (supabase && selectedCart.length > 0) {
+      const uniqueIds = Array.from(new Set(selectedCart.map((i) => i.id)));
+      const { data: freshRows, error: freshErr } = await supabase
+        .from('products')
+        .select('id, stock')
+        .in('id', uniqueIds);
+      if (!freshErr && freshRows) {
+        freshRows.forEach((row: any) => {
+          latestStockById[row.id] = normalizeStock(row.stock);
+        });
+      }
+    }
+
+    const stockChanges: Record<string, any> = {};
+    for (const item of selectedCart) {
       const prod = products.find((p) => p.id === item.id);
-      if (!prod) return;
-      if (!stockChanges[item.id]) stockChanges[item.id] = JSON.parse(JSON.stringify(prod.stock || {}));
+      if (!prod) continue;
+      const baseStock = latestStockById[item.id] ?? prod.stock ?? {};
+      if (!stockChanges[item.id]) {
+        stockChanges[item.id] = JSON.parse(JSON.stringify(baseStock));
+      }
       if (isPerColorStock(stockChanges[item.id]) && item.color) {
         const cKey =
           Object.keys(stockChanges[item.id]).find(
@@ -908,12 +925,32 @@ export default function App() {
           stockChanges[item.id][cKey] = { XS: -1, S: 0, M: 0, L: 0, XL: 0, XXL: -1 };
         }
         const cur = stockChanges[item.id][cKey][item.size] ?? 0;
+        if (cur < item.quantity) {
+          
+          alert(
+            cur <= 0
+              ? `Maaf, stok ${item.name} (${item.color} - ${item.size}) baru saja habis dibeli orang lain!`
+              : `Maaf, sisa stok ${item.name} (${item.color} - ${item.size}) tinggal ${cur} pcs.`
+          );
+          await fetchProducts();
+          return;
+        }
         stockChanges[item.id][cKey][item.size] = Math.max(0, cur - item.quantity);
       } else {
         const cur = stockChanges[item.id][item.size] ?? 0;
+        if (cur < item.quantity) {
+          
+          alert(
+            cur <= 0
+              ? `Maaf, stok ${item.name} (${item.size}) baru saja habis dibeli orang lain!`
+              : `Maaf, sisa stok ${item.name} (${item.size}) tinggal ${cur} pcs.`
+          );
+          await fetchProducts();
+          return;
+        }
         stockChanges[item.id][item.size] = Math.max(0, cur - item.quantity);
       }
-    });
+    }
         for (const [prodId, nextStock] of Object.entries(stockChanges)) {
           await supabase.from('products').update({ stock: nextStock }).eq('id', prodId);
         }
