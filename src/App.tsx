@@ -139,7 +139,7 @@ export default function App() {
       if (!(e.metaKey || e.ctrlKey) || !e.shiftKey) return;
       const k = e.key.toLowerCase();
 
-      // 1. Cmd+Shift+P: cuma pindah ke page #admin doang (tetap terkunci di form login)
+      // 1. Cmd+Shift+P: buka page #admin saja (tetap terkunci form login)
       if (k === "p") {
         e.preventDefault();
         if (window.location.hash !== "#admin") {
@@ -148,7 +148,7 @@ export default function App() {
         return;
       }
 
-      // 2. Cmd+Shift+L: HANYA jalan pas sudah di page #admin -> isi password + langsung masuk tanpa klik
+      // 2. Cmd+Shift+L: khusus di #admin -> verifikasi password sekali per device, lalu langsung masuk tanpa klik
       if (k === "l") {
         if (window.location.hash !== "#admin") return;
         e.preventDefault();
@@ -160,8 +160,20 @@ export default function App() {
           savedUser = localStorage.getItem("ws_quick_vault_user") || "";
         } catch {}
 
+        const hasLoginErr = Array.from(document.querySelectorAll("p, div, span")).some(
+          (el) => el.children.length === 0 && /salah|gagal|invalid/i.test(el.textContent || "")
+        );
+        if (hasLoginErr || e.altKey) {
+          savedPass = "";
+          try {
+            localStorage.removeItem("ws_quick_vault_key");
+          } catch {}
+        }
+
         if (!savedPass) {
-          const entered = window.prompt("Masukkan password Admin sekali (tersimpan di browser ini untuk Cmd+Shift+L):");
+          const entered = window.prompt(
+            "Verifikasi Device: Masukkan password Admin sekali (tersimpan otomatis di browser ini):"
+          );
           if (!entered || !entered.trim()) return;
           savedPass = entered.trim();
           try {
