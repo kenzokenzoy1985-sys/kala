@@ -910,11 +910,21 @@ export default function App() {
         .map((item) => {
           if (item.id === id && item.size === size && (item.color || '') === color) {
             const nextQty = item.quantity + delta;
-            if (nextQty > maxStock) {
-              alert(`Stok tersisa ${maxStock} pcs.`);
+          if (nextQty <= 0) {
+            return { ...item, quantity: 0 };
+          }
+          if (delta > 0) {
+            const colorSoldOut = Boolean(
+              targetProduct &&
+                (isManualSoldOut(targetProduct) || isColorManualSoldOut(targetProduct, color))
+            );
+            const safeMax = colorSoldOut ? 0 : Math.max(0, maxStock);
+            if (nextQty > safeMax) {
+              alert(`Stok tersisa ${safeMax} pcs.`);
               return item;
             }
-            return { ...item, quantity: nextQty };
+          }
+          return { ...item, quantity: nextQty };
           }
           return item;
         })
