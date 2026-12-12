@@ -187,9 +187,6 @@ setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
 
 
   const colorImagesMap: Record<string, string> = (product as any).colorImages || (product as any).color_images || {};
-  const activeImgUrl = images[activeImgIdx] || images[0] || '';
-  const colorFromUrl = Object.entries(colorImagesMap).find(([, url]) => url === activeImgUrl)?.[0];
-  const activePhotoColor = colorFromUrl || '';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-3 sm:p-5" onClick={onClose}>
@@ -214,25 +211,54 @@ setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
             )}
           </div>
           {images.length > 1 && (
-            <div className="flex gap-2 mt-3 overflow-x-auto pb-1">
-              {images.map((img, idx) => (
-                <button key={idx} type="button" onClick={() => {
-                  setActiveImgIdx(idx);
-                  const targetUrl = images[idx] || '';
-                  const matched = Object.entries(colorImagesMap).find(([, u]) => u === targetUrl)?.[0] || '';
-                  setSelectedColor(matched || '');
-                }} className={`w-14 h-16 shrink-0 rounded-lg overflow-hidden border transition cursor-pointer ${activeImgIdx === idx ? 'border-zinc-950 ring-1 ring-zinc-950' : 'border-zinc-200 opacity-60 hover:opacity-100'}`}>
-                  <img src={img} alt="" className="w-full h-full object-contain" />
-                </button>
-              ))}
+            <div className="flex gap-2.5 mt-3 overflow-x-auto pb-1">
+              {images.map((img, idx) => {
+                const targetUrl = (images[idx] || '').trim();
+                const thumbColor =
+                  Object.entries(colorImagesMap).find(
+                    ([, u]) => (u || '').trim() === targetUrl
+                  )?.[0] || '';
+                const isSelected = activeImgIdx === idx;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      setActiveImgIdx(idx);
+                      setSelectedColor(thumbColor || '');
+                    }}
+                    className="flex flex-col items-center gap-1 shrink-0 group"
+                  >
+                    <div
+                      className={`h-16 w-16 rounded-xl overflow-hidden border-2 transition-all ${
+                        isSelected
+                          ? 'border-zinc-900 shadow-sm'
+                          : 'border-transparent opacity-70 group-hover:opacity-100'
+                      }`}
+                    >
+                      <img
+                        src={img}
+                        alt={thumbColor || `Foto ${idx + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                    {thumbColor && (
+                      <span
+                        className={`text-[11px] leading-tight max-w-[68px] truncate ${
+                          isSelected
+                            ? 'font-semibold text-zinc-900'
+                            : 'font-medium text-zinc-500'
+                        }`}
+                      >
+                        {thumbColor}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           )}
-          {colors.length > 0 && activePhotoColor && (
-            <div className="mt-2.5 flex items-center justify-between px-3 py-1.5 rounded-lg bg-white border border-zinc-200/80 text-[11px]">
-              <span className="text-zinc-500">Warna foto:</span>
-              <span className="font-semibold text-zinc-900">{activePhotoColor}</span>
-            </div>
-          )}
+          
         </div>
 
         <div className="p-5 sm:p-6 flex flex-col justify-between space-y-5">
@@ -258,11 +284,17 @@ setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
                     return (
                       <button key={c} type="button" onClick={() => {
                       setSelectedColor(c);
-                      const mappedUrl = colorImagesMap[c];
-                      const mappedIdx = mappedUrl ? images.indexOf(mappedUrl) : -1;
-                      if (mappedIdx !== -1) {
-                        setActiveImgIdx(mappedIdx);
-                      }
+                        const cleanC = c.trim().toLowerCase();
+                        const matchedEntry = Object.entries(colorImagesMap).find(
+                          ([k]) => k.trim().toLowerCase() === cleanC
+                        );
+                        const mappedUrl = matchedEntry?.[1]?.trim();
+                        const mappedIdx = mappedUrl
+                          ? images.findIndex((u) => u.trim() === mappedUrl)
+                          : -1;
+                        if (mappedIdx !== -1) {
+                          setActiveImgIdx(mappedIdx);
+                        }
                     }} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${active ? 'border-zinc-950 bg-zinc-950 text-white' : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-400'}`}>
                         {c}
                       </button>
