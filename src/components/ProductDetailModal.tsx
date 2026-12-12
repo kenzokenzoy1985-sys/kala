@@ -175,6 +175,31 @@ export const getStockForColor = (stock: any, color?: string): StockMap => {
 };
 export type StockMap = Record<SizeKey, number>;
 
+export const isNoSizeProduct = (p: any): boolean =>
+  Boolean(p?.no_size_stock && typeof p.no_size_stock === 'object' && p.no_size_stock._enabled === true);
+
+export const getNoSizeStockCount = (p: any, color?: string): number => {
+  if (!isNoSizeProduct(p)) return 0;
+  const map = p.no_size_stock || {};
+  const cols = Array.isArray(p.colors) ? p.colors.filter(Boolean) : [];
+  if (cols.length > 0) {
+    if (color) {
+      if (typeof map[color] === 'number') return Math.max(0, map[color]);
+      const found = Object.entries(map).find(
+        ([k]) => k !== '_enabled' && k !== 'default' && k.trim().toLowerCase() === color.trim().toLowerCase()
+      );
+      return found ? Math.max(0, Number(found[1]) || 0) : 0;
+    }
+    return cols.reduce((sum: number, c: string) => {
+      const found = Object.entries(map).find(
+        ([k]) => k !== '_enabled' && k !== 'default' && k.trim().toLowerCase() === c.trim().toLowerCase()
+      );
+      return sum + (found ? Math.max(0, Number(found[1]) || 0) : 0);
+    }, 0);
+  }
+  return Math.max(0, Number(map.default) || 0);
+};
+
 export interface Product {
   id: string;
   name: string;
@@ -187,6 +212,7 @@ export interface Product {
   images?: string[];
   description: string;
   stock: any;
+  no_size_stock?: Record<string, any>;
   colors?: string[];
 }
 
@@ -254,27 +280,40 @@ export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, fo
 
   useEffect(() => {
     if (!product) return;
+    if (isNoSizeProduct(product)) {
+      const maxS = getNoSizeStockCount(product, selectedColor || (product.colors || [])[0] || '');
+      setQuantity((q) => (maxS > 0 ? Math.min(Math.max(1, q), maxS) : 1));
+      return;
+    }
     const cStock = getStockForColor(product.stock, selectedColor);
     const maxS = cStock[selectedSize] ?? 0;
     setQuantity((q) => (maxS > 0 ? Math.min(Math.max(1, q), maxS) : 1));
   }, [product, selectedColor, selectedSize]);
 
   if (!product) return null;
+  const noSize = isNoSizeProduct(product);
   const images = product.images?.length ? product.images : product.image ? [product.image] : [];
   const origPrice = product.originalPrice ?? (product as any).original_price;
   const productColors = (product.colors || []).filter(Boolean);
   const needsColorChoice = productColors.length > 0 && !selectedColor;
   const currentColorStock = getStockForColor(product.stock, selectedColor);
-  const activeStock = needsColorChoice ? 0 : (currentColorStock[selectedSize] ?? 0);
-  const visibleSizes = SIZES.filter((s) => isSizeVisible(currentColorStock, s));
-  const isTotalOut =
-    productColors.length > 0 && !selectedColor
-      ? productColors.every((c) => {
-          const cs = getStockForColor(product.stock, c);
-          const vs = SIZES.filter((s) => isSizeVisible(cs, s));
-          return vs.length === 0 || vs.every((s) => (cs[s] ?? 0) <= 0);
-        })
-      : visibleSizes.length === 0 || visibleSizes.every((s) => (currentColorStock[s] ?? 0) <= 0);
+  const activeStock = needsColorChoice
+    ? 0
+    : noSize
+    ? getNoSizeStockCount(product, selectedColor)
+    : (currentColorStock[selectedSize] ?? 0);
+  const visibleSizes = noSize ? [] : SIZES.filter((s) => isSizeVisible(currentColorStock, s));
+  const isTotalOut = noSize
+    ? productColors.length > 0 && !selectedColor
+      ? productColors.every((c) => getNoSizeStockCount(product, c) <= 0)
+      : activeStock <= 0
+    : productColors.length > 0 && !selectedColor
+    ? productColors.every((c) => {
+        const cs = getStockForColor(product.stock, c);
+        const vs = SIZES.filter((s) => isSizeVisible(cs, s));
+        return vs.length === 0 || vs.every((s) => (cs[s] ?? 0) <= 0);
+      })
+    : visibleSizes.length === 0 || visibleSizes.every((s) => (currentColorStock[s] ?? 0) <= 0);
   const safeQty = activeStock > 0 ? Math.min(Math.max(1, quantity), activeStock) : 1;
   const colors = product.colors || [];
 
@@ -397,27 +436,27 @@ export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, fo
               </div>
             )}
 
-            <div className="space-y-2 pt-1">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-zinc-600">
-                  Pilih Ukuran: <strong className="text-zinc-950">{selectedSize}</strong>
-                  {activeStock > 0 && <span className="text-zinc-400 ml-1.5">(Stok: {activeStock})</span>}
-                </span>
-                
+            {!noSize && visibleSizes.length > 0 && (
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-zinc-600">
+                    Pilih Ukuran: <strong className="text-zinc-950">{selectedSize}</strong>
+                    {activeStock > 0 && <span className="text-zinc-400 ml-1.5">(Stok: {activeStock})</span>}
+                  </span>
+                </div>
+                <div className="grid grid-cols-4 gap-2">
+                  {visibleSizes.map((sz) => {
+                    const disabled = (currentColorStock[sz] ?? 0) <= 0;
+                    const active = selectedSize === sz && !disabled;
+                    return (
+                      <button key={sz} type="button" disabled={disabled} onClick={() => setSelectedSize(sz)} className={`py-2.5 rounded-xl text-xs font-semibold border transition ${disabled ? 'border-zinc-100 bg-zinc-50 text-zinc-300 line-through cursor-not-allowed' : active ? 'border-zinc-950 bg-zinc-950 text-white cursor-pointer' : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 cursor-pointer'}`}>
+                        {sz}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="grid grid-cols-4 gap-2">
-                {SIZES.map((sz) => {
-                  const disabled = (currentColorStock[sz] ?? 0) <= 0;
-                  const active = selectedSize === sz && !disabled;
-                  return (
-                    <button key={sz} type="button" disabled={disabled} onClick={() => setSelectedSize(sz)} className={`py-2.5 rounded-xl text-xs font-semibold border transition ${disabled ? 'border-zinc-100 bg-zinc-50 text-zinc-300 line-through cursor-not-allowed' : active ? 'border-zinc-950 bg-zinc-950 text-white cursor-pointer' : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400 cursor-pointer'}`}>
-                      {sz}
-                    </button>
-                  );
-                })}
-              </div>
-              
-            </div>
+            )}
           </div>
 
           <div className="space-y-2 pt-1">
@@ -453,11 +492,11 @@ export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, fo
             </div>
 
             <div className="pt-3 border-t border-zinc-100 grid grid-cols-2 gap-2.5">
-            <button type="button" disabled={isTotalOut || activeStock <= 0} onClick={() => { onAddToCart(product, selectedSize, selectedColor || colors[0] || ''); onClose(); }} className="py-3 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-300 disabled:bg-zinc-50 disabled:text-zinc-300 text-zinc-900 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition cursor-pointer disabled:cursor-not-allowed">
+            <button type="button" disabled={isTotalOut || activeStock <= 0} onClick={() => { onAddToCart(product, noSize ? ('' as SizeKey) : selectedSize, selectedColor || colors[0] || '', safeQty); onClose(); }} className="py-3 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-300 disabled:bg-zinc-50 disabled:text-zinc-300 text-zinc-900 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition cursor-pointer disabled:cursor-not-allowed">
               <ShoppingBag className="w-4 h-4" />
               {isTotalOut ? 'Habis' : '+ Keranjang'}
             </button>
-            <button type="button" disabled={isTotalOut || activeStock <= 0} onClick={() => { (onBuyNow || onAddToCart)(product, selectedSize, selectedColor || colors[0] || ''); onClose(); }} className="py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 disabled:bg-zinc-200 disabled:text-zinc-400 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition cursor-pointer disabled:cursor-not-allowed">
+            <button type="button" disabled={isTotalOut || activeStock <= 0} onClick={() => { (onBuyNow || onAddToCart)(product, noSize ? ('' as SizeKey) : selectedSize, selectedColor || colors[0] || '', safeQty); onClose(); }} className="py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 disabled:bg-zinc-200 disabled:text-zinc-400 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition cursor-pointer disabled:cursor-not-allowed">
               {isTotalOut ? 'Stok Habis' : 'Beli Sekarang'}
             </button>
             <div ref={actionSectionRef} className="col-span-2 h-1 pointer-events-none" aria-hidden="true" />

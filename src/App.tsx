@@ -12,6 +12,8 @@ import {
   isPerColorStock,
   getStockForColor,
   DEFAULT_FLAT_STOCK,
+  isNoSizeProduct,
+  getNoSizeStockCount,
 } from './components/ProductDetailModal';
 import { OrderTrackingModal } from './components/OrderTrackingModal';
 import { AdminOrdersSection } from './components/AdminOrdersSection';
@@ -420,6 +422,9 @@ export default function App() {
   const [newDescription, setNewDescription] = useState('');
   const [newStock, setNewStock] = useState<StockMap>({ XS: -1, S: 5, M: 10, L: 10, XL: 5, XXL: -1 });
   const [newColorStocks, setNewColorStocks] = useState<Record<string, StockMap>>({});
+  const [newHideSize, setNewHideSize] = useState<boolean>(false);
+  const [newNoSizeStock, setNewNoSizeStock] = useState<number>(10);
+  const [newNoSizeColorStocks, setNewNoSizeColorStocks] = useState<Record<string, number>>({});
   const [customNewColors, setCustomNewColors] = useState<string[]>([]);
   const [customColorInput, setCustomColorInput] = useState('');
   const [selectedNewColor, setSelectedNewColor] = useState<string>('');
@@ -427,6 +432,7 @@ export default function App() {
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
 
   const [editingStocks, setEditingStocks] = useState<Record<string, any>>({});
+  const [editingNoSizeStocks, setEditingNoSizeStocks] = useState<Record<string, Record<string, any>>>({});
   const [savingStockId, setSavingStockId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -467,16 +473,20 @@ export default function App() {
           images: Array.isArray(item.images) ? item.images : [item.image],
           description: item.description || '',
           stock: normalizeStock(item.stock),
-        colors: Array.isArray(item.colors) ? item.colors : [],
+          no_size_stock: item.no_size_stock && typeof item.no_size_stock === 'object' ? item.no_size_stock : {},
+          colors: Array.isArray(item.colors) ? item.colors : [],
           color_images: item.color_images && typeof item.color_images === 'object' ? item.color_images : {},
         }));
         setProducts(mapped);
 
         const stockMap: Record<string, StockMap> = {};
+        const noSizeMap: Record<string, Record<string, any>> = {};
         mapped.forEach((p) => {
           stockMap[p.id] = { ...p.stock };
+          noSizeMap[p.id] = { ...(p.no_size_stock || {}) };
         });
         setEditingStocks(stockMap);
+        setEditingNoSizeStocks(noSizeMap);
       } else {
         setProducts([]);
       }
@@ -619,6 +629,20 @@ export default function App() {
             ...customNewColors.map((c) => c.trim()).filter(Boolean),
           ])
         ),
+        no_size_stock: (() => {
+          if (!newHideSize) return { _enabled: false };
+          const photoCols = Object.values(newPhotoColors)
+            .map((c) => c.trim())
+            .filter((c) => c && c.toLowerCase() !== 'utama');
+          const cols = Array.from(new Set([...photoCols, ...customNewColors.map((c) => c.trim()).filter(Boolean)]));
+          if (cols.length > 0) {
+            return cols.reduce(
+              (acc, c) => ({ ...acc, [c]: Math.max(0, Number(newNoSizeColorStocks[c] ?? 0)) }),
+              { _enabled: true } as Record<string, any>
+            );
+          }
+          return { _enabled: true, default: Math.max(0, Number(newNoSizeStock) || 0) };
+        })(),
         color_images: Object.entries(newPhotoColors).reduce((acc, [idxStr, col]) => {
           const url = uploadedUrls[Number(idxStr)];
           const cleanCol = col.trim();
@@ -638,6 +662,9 @@ export default function App() {
       setNewPhotoColors({});
       setNewStock({ XS: -1, S: 5, M: 10, L: 10, XL: 5, XXL: -1 });
       setNewColorStocks({});
+      setNewHideSize(false);
+      setNewNoSizeStock(10);
+      setNewNoSizeColorStocks({});
       setSelectedNewColor('');
       setCustomNewColors([]);
       setCustomColorInput('');
@@ -656,6 +683,24 @@ export default function App() {
 
   const handleUpdateStock = async (productId: string) => {
     if (!supabase) return;
+    const targetProd = products.find((p) => p.id === productId);
+    if (targetProd && isNoSizeProduct(targetProd)) {
+      const updatedNoSize = (editingNoSizeStocks[productId] && Object.keys(editingNoSizeStocks[productId]).length > 0 ? editingNoSizeStocks[productId] : targetProd.no_size_stock) || { _enabled: true, default: 0 };
+      setSavingStockId(productId);
+      const { error } = await supabase
+        .from('products')
+        .update({ no_size_stock: updatedNoSize })
+        .eq('id', productId);
+      setSavingStockId(null);
+      if (error) {
+        alert('Gagal update stok: ' + error.message);
+      } else {
+        setProducts((prev) => prev.map((p) => (p.id === productId ? { ...p, no_size_stock: updatedNoSize } : p)));
+        alert('Stok berhasil diperbarui!');
+      }
+      return;
+    }
+
     const updated = editingStocks[productId];
     if (!updated) return;
 
@@ -733,23 +778,26 @@ export default function App() {
   const allCartSelected = cart.length > 0 && cart.every((item) => item.selected !== false);
 
   const addToCart = (product: Product, customSize?: SizeKey, customColor?: string, openDrawer = false, customQty: number = 1) => {
-    const size = customSize || getActiveSizeForProduct(product);
+    const noSize = isNoSizeProduct(product);
+    const size = noSize ? ('' as SizeKey) : (customSize || getActiveSizeForProduct(product));
     const color = customColor !== undefined ? customColor : (selectedColors[product.id] || product.colors?.[0] || '');
     if ((product.colors?.length ?? 0) > 0 && !color) {
-      alert('Silakan pilih warna terlebih dahulu.');
+      alert('Silakan pilih varian / warna terlebih dahulu.');
       return;
     }
-    const availableStock = getStockForColor(product.stock, color)[size] ?? 0;
+    const availableStock = noSize
+      ? getNoSizeStockCount(product, color)
+      : (getStockForColor(product.stock, color)[size] ?? 0);
     const addQty = Math.max(1, Math.floor(customQty || 1));
     if (availableStock <= 0) {
-      alert(`Maaf, stok ukuran ${size} untuk ${product.name} sedang habis.`);
+      alert(`Maaf, stok ${product.name}${noSize ? '' : ' ukuran ' + size} sedang habis.`);
       return;
     }
     setCart((prev) => {
       const existing = prev.find((i) => i.id === product.id && i.size === size && (i.color || '') === color);
       const currentQty = existing ? existing.quantity : 0;
       if (currentQty + addQty > availableStock) {
-        alert(`Stok ukuran ${size} hanya tersisa ${availableStock} pcs.`);
+        alert(`Stok hanya tersisa ${availableStock} pcs.`);
         return prev;
       }
       if (existing) {
@@ -761,10 +809,11 @@ export default function App() {
       }
       return [...prev, { ...product, size, color, quantity: addQty, selected: true }];
     });
+    const variantLabel = [size, color].filter(Boolean).join(', ');
     if (openDrawer) {
       setIsCartOpen(true);
     } else {
-      setCartToast(`${product.name} (${size}${color ? ', ' + color : ''}) masuk keranjang`);
+      setCartToast(`${product.name}${variantLabel ? ` (${variantLabel})` : ''} masuk keranjang`);
       setTimeout(() => setCartToast(''), 2500);
     }
   };
@@ -790,14 +839,18 @@ export default function App() {
 
   const updateQuantity = (id: string, size: SizeKey, delta: number, color = '') => {
     const targetProduct = products.find((p) => p.id === id);
-    const maxStock = targetProduct?.stock?.[size] ?? 99;
+    const maxStock = targetProduct
+      ? isNoSizeProduct(targetProduct)
+        ? getNoSizeStockCount(targetProduct, color)
+        : (getStockForColor(targetProduct.stock, color)[size] ?? 99)
+      : 99;
     setCart((prev) =>
       prev
         .map((item) => {
           if (item.id === id && item.size === size && (item.color || '') === color) {
             const nextQty = item.quantity + delta;
             if (nextQty > maxStock) {
-              alert(`Stok ukuran ${size} tersisa ${maxStock} pcs.`);
+              alert(`Stok tersisa ${maxStock} pcs.`);
               return item;
             }
             return { ...item, quantity: nextQty };
@@ -984,23 +1037,56 @@ export default function App() {
           status: 'pending',
         }]);
         const latestStockById: Record<string, any> = {};
+    const latestNoSizeById: Record<string, any> = {};
     if (supabase && selectedCart.length > 0) {
       const uniqueIds = Array.from(new Set(selectedCart.map((i) => i.id)));
       const { data: freshRows, error: freshErr } = await supabase
         .from('products')
-        .select('id, stock')
+        .select('id, stock, no_size_stock')
         .in('id', uniqueIds);
       if (!freshErr && freshRows) {
         freshRows.forEach((row: any) => {
           latestStockById[row.id] = normalizeStock(row.stock);
+          latestNoSizeById[row.id] = row.no_size_stock && typeof row.no_size_stock === 'object' ? row.no_size_stock : {};
         });
       }
     }
 
     const stockChanges: Record<string, any> = {};
+    const noSizeChanges: Record<string, any> = {};
     for (const item of selectedCart) {
       const prod = products.find((p) => p.id === item.id);
       if (!prod) continue;
+      if (isNoSizeProduct(prod)) {
+        const baseNoSize = latestNoSizeById[item.id] ?? prod.no_size_stock ?? { _enabled: true, default: 0 };
+        if (!noSizeChanges[item.id]) {
+          noSizeChanges[item.id] = JSON.parse(JSON.stringify(baseNoSize));
+        }
+        const cols = Array.isArray(prod.colors) ? prod.colors.filter(Boolean) : [];
+        if (cols.length > 0 && item.color) {
+          const cKey =
+            Object.keys(noSizeChanges[item.id]).find(
+              (k) => k !== '_enabled' && k !== 'default' && k.trim().toLowerCase() === item.color!.trim().toLowerCase()
+            ) || item.color;
+          const cur = Number(noSizeChanges[item.id][cKey]) || 0;
+          if (cur < item.quantity) {
+            alert(cur <= 0 ? `Maaf, stok ${item.name} (${item.color}) baru saja habis!` : `Maaf, sisa stok ${item.name} (${item.color}) tinggal ${cur} pcs.`);
+            await fetchProducts();
+            return;
+          }
+          noSizeChanges[item.id][cKey] = Math.max(0, cur - item.quantity);
+        } else {
+          const cur = Number(noSizeChanges[item.id].default) || 0;
+          if (cur < item.quantity) {
+            alert(cur <= 0 ? `Maaf, stok ${item.name} baru saja habis!` : `Maaf, sisa stok ${item.name} tinggal ${cur} pcs.`);
+            await fetchProducts();
+            return;
+          }
+          noSizeChanges[item.id].default = Math.max(0, cur - item.quantity);
+        }
+        continue;
+      }
+
       const baseStock = latestStockById[item.id] ?? prod.stock ?? {};
       if (!stockChanges[item.id]) {
         stockChanges[item.id] = JSON.parse(JSON.stringify(baseStock));
@@ -1015,7 +1101,6 @@ export default function App() {
         }
         const cur = stockChanges[item.id][cKey][item.size] ?? 0;
         if (cur < item.quantity) {
-          
           alert(
             cur <= 0
               ? `Maaf, stok ${item.name} (${item.color} - ${item.size}) baru saja habis dibeli orang lain!`
@@ -1028,7 +1113,6 @@ export default function App() {
       } else {
         const cur = stockChanges[item.id][item.size] ?? 0;
         if (cur < item.quantity) {
-          
           alert(
             cur <= 0
               ? `Maaf, stok ${item.name} (${item.size}) baru saja habis dibeli orang lain!`
@@ -1043,7 +1127,16 @@ export default function App() {
         for (const [prodId, nextStock] of Object.entries(stockChanges)) {
           await supabase.from('products').update({ stock: nextStock }).eq('id', prodId);
         }
-        setProducts((prev) => prev.map((p) => (stockChanges[p.id] ? { ...p, stock: stockChanges[p.id] } : p)));
+        for (const [prodId, nextNoSize] of Object.entries(noSizeChanges)) {
+          await supabase.from('products').update({ no_size_stock: nextNoSize }).eq('id', prodId);
+        }
+        setProducts((prev) =>
+          prev.map((p) => ({
+            ...p,
+            ...(stockChanges[p.id] ? { stock: stockChanges[p.id] } : {}),
+            ...(noSizeChanges[p.id] ? { no_size_stock: noSizeChanges[p.id] } : {}),
+          }))
+        );
       }
 
       await fetch('/api/notify-order', {
@@ -1194,29 +1287,39 @@ export default function App() {
       for (const item of cart) {
         const prod = products.find((p) => p.id === item.id);
         if (prod) {
-          const updatedStock: StockMap = {
-            ...prod.stock,
-            [item.size]: Math.max(
-              0,
-              (prod.stock[item.size] ?? 0) - item.quantity
-            ),
-          };
-          await supabase
-            .from('products')
-            .update({ stock: updatedStock })
-            .eq('id', item.id);
+          if (isNoSizeProduct(prod)) {
+            const ns = JSON.parse(JSON.stringify(prod.no_size_stock || { _enabled: true, default: 0 }));
+            const cols = Array.isArray(prod.colors) ? prod.colors.filter(Boolean) : [];
+            if (cols.length > 0 && item.color) {
+              const cKey = Object.keys(ns).find((k) => k !== '_enabled' && k !== 'default' && k.trim().toLowerCase() === item.color!.trim().toLowerCase()) || item.color;
+              ns[cKey] = Math.max(0, (Number(ns[cKey]) || 0) - item.quantity);
+            } else {
+              ns.default = Math.max(0, (Number(ns.default) || 0) - item.quantity);
+            }
+            await supabase.from('products').update({ no_size_stock: ns }).eq('id', item.id);
+          } else {
+            const updatedStock: StockMap = {
+              ...prod.stock,
+              [item.size]: Math.max(
+                0,
+                (prod.stock[item.size] ?? 0) - item.quantity
+              ),
+            };
+            await supabase
+              .from('products')
+              .update({ stock: updatedStock })
+              .eq('id', item.id);
+          }
         }
       }
       await fetchProducts();
     }
 
     const itemLines = cart
-      .map(
-        (item, idx) =>
-          `${idx + 1}. ${item.name} (Size ${item.size}) x${
-            item.quantity
-          } - ${formatRupiah(item.price * item.quantity)}`
-      )
+      .map((item, idx) => {
+        const meta = [item.size ? `Size ${item.size}` : '', item.color || ''].filter(Boolean).join(', ');
+        return `${idx + 1}. ${item.name}${meta ? ` (${meta})` : ''} x${item.quantity} - ${formatRupiah(item.price * item.quantity)}`;
+      })
       .join('%0A');
 
     const message =
@@ -1836,9 +1939,22 @@ export default function App() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-neutral-700 mb-1.5">
-                  Stok Tersedia per Ukuran (Isi 0 jika ukuran tidak tersedia) *
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <label className="block text-xs font-medium text-neutral-700">
+                    Varian & Stok Produk *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setNewHideSize((v) => !v)}
+                    className={`px-3 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                      newHideSize
+                        ? 'bg-neutral-900 text-white border-neutral-900'
+                        : 'bg-white text-neutral-700 border-neutral-300 hover:border-neutral-900'
+                    }`}
+                  >
+                    {newHideSize ? '✓ Produk Tanpa Size (Aktif)' : 'Sembunyikan Size (Non-Baju)'}
+                  </button>
+                </div>
                 {(() => {
                   const photoDetectedColors = Array.from(
               new Set(
@@ -1954,8 +2070,49 @@ export default function App() {
                   )}
                 </div>
 
-                {false ? (
-                  <div />
+                {newHideSize ? (
+                  <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3.5 space-y-2.5">
+                    <p className="text-xs font-semibold text-neutral-800">
+                      Stok Produk (Tanpa Size)
+                    </p>
+                    {hasColors ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {detectedNewColors.map((col) => (
+                          <div
+                            key={col}
+                            className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-neutral-200"
+                          >
+                            <span className="text-xs font-medium text-neutral-800 truncate">{col}</span>
+                            <input
+                              type="number"
+                              min={0}
+                              required
+                              value={newNoSizeColorStocks[col] ?? 0}
+                              onChange={(e) =>
+                                setNewNoSizeColorStocks((prev) => ({
+                                  ...prev,
+                                  [col]: Math.max(0, Number(e.target.value) || 0),
+                                }))
+                              }
+                              className="w-20 px-2 py-1 text-xs font-bold text-right border border-neutral-300 rounded-md"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between gap-3 bg-white px-3 py-2.5 rounded-lg border border-neutral-200">
+                        <span className="text-xs font-medium text-neutral-800">Stok Total</span>
+                        <input
+                          type="number"
+                          min={0}
+                          required
+                          value={newNoSizeStock}
+                          onChange={(e) => setNewNoSizeStock(Math.max(0, Number(e.target.value) || 0))}
+                          className="w-24 px-2.5 py-1 text-xs font-bold text-right border border-neutral-300 rounded-md"
+                        />
+                      </div>
+                    )}
+                  </div>
                 ) : (
                         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
                           {SIZES.map((sz) => {
@@ -2098,7 +2255,62 @@ export default function App() {
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2 bg-neutral-50 p-2.5 rounded-xl border border-neutral-100">
-                        {(() => {
+                        {isNoSizeProduct(item) ? (
+                          (() => {
+                            const itemColors = (item.colors || []).filter(Boolean);
+                            const currentNoSize = (editingNoSizeStocks[item.id] && Object.keys(editingNoSizeStocks[item.id]).length > 0 ? editingNoSizeStocks[item.id] : item.no_size_stock) || { _enabled: true, default: 0 };
+                            return (
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-neutral-200 text-neutral-700">
+                                  Tanpa Size
+                                </span>
+                                {itemColors.length > 0 ? (
+                                  itemColors.map((col) => (
+                                    <div key={col} className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-neutral-200">
+                                      <span className="text-[11px] font-medium text-neutral-700">{col}:</span>
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        value={currentNoSize[col] ?? 0}
+                                        onChange={(e) =>
+                                          setEditingNoSizeStocks((prev) => ({
+                                            ...prev,
+                                            [item.id]: {
+                                              ...(prev[item.id] || currentNoSize),
+                                              _enabled: true,
+                                              [col]: Math.max(0, Number(e.target.value) || 0),
+                                            },
+                                          }))
+                                        }
+                                        className="w-12 text-center text-xs font-bold py-0.5 bg-transparent"
+                                      />
+                                    </div>
+                                  ))
+                                ) : (
+                                  <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-neutral-200">
+                                    <span className="text-[11px] font-medium text-neutral-700">Stok:</span>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      value={currentNoSize.default ?? 0}
+                                      onChange={(e) =>
+                                        setEditingNoSizeStocks((prev) => ({
+                                          ...prev,
+                                          [item.id]: {
+                                            ...(prev[item.id] || currentNoSize),
+                                            _enabled: true,
+                                            default: Math.max(0, Number(e.target.value) || 0),
+                                          },
+                                        }))
+                                      }
+                                      className="w-14 text-center text-xs font-bold py-0.5 bg-transparent"
+                                    />
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()
+                        ) : (() => {
                           const itemColors = (item.colors || []).filter(Boolean);
                           const hasColors = itemColors.length > 0;
                           const chosenAdminCol =
@@ -2544,9 +2756,14 @@ export default function App() {
                     const colors = (product.colors || []).filter(Boolean);
             const activeColor = selectedColors[product.id] || '';
             const cardHasColors = colors.length > 0;
+            const noSizeCard = isNoSizeProduct(product);
             const cardColorStock = getStockForColor(product.stock, activeColor);
-            const visibleCardSizes = SIZES.filter((sz) => isSizeVisible(cardColorStock, sz));
-            const isSoldOut = cardHasColors
+            const visibleCardSizes = noSizeCard ? [] : SIZES.filter((sz) => isSizeVisible(cardColorStock, sz));
+            const isSoldOut = noSizeCard
+              ? cardHasColors
+                ? colors.every((c) => getNoSizeStockCount(product, c) <= 0)
+                : getNoSizeStockCount(product) <= 0
+              : cardHasColors
               ? colors.every((c) => {
                   const cs = getStockForColor(product.stock, c);
                   const vs = SIZES.filter((sz) => isSizeVisible(cs, sz));
@@ -2652,7 +2869,7 @@ export default function App() {
       <ProductDetailModal
         product={selectedProductModal}
         onClose={() => setSelectedProductModal(null)}
-        onAddToCart={(product, size, color) => addToCart(product, size, color, false)}
+        onAddToCart={(product, size, color, qty) => addToCart(product, size, color, false, qty)}
         onBuyNow={(product, size, color, qty) => buyNow(product, size, color, qty)}
         formatRupiah={formatRupiah}
       />
@@ -2726,10 +2943,13 @@ export default function App() {
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
                             </div>
-                            <p className="text-[11px] text-zinc-500 mt-0.5">
-                              Size: <span className="text-zinc-800 font-medium">{item.size}</span>
-                              {item.color && <> • Warna: <span className="text-zinc-800 font-medium">{item.color}</span></>}
-                            </p>
+                            {(item.size || item.color) && (
+                              <p className="text-[11px] text-zinc-500 mt-0.5">
+                                {item.size && <>Size: <span className="text-zinc-800 font-medium">{item.size}</span></>}
+                                {item.size && item.color && ' • '}
+                                {item.color && <>Varian: <span className="text-zinc-800 font-medium">{item.color}</span></>}
+                              </p>
+                            )}
                             <p className="font-display text-xs sm:text-sm font-bold text-zinc-950 mt-1">{formatRupiah(item.price)}</p>
                             <div className="inline-flex items-center gap-2.5 mt-2 bg-zinc-50 border border-zinc-200 rounded-lg px-2 py-1">
                               <button type="button" onClick={() => updateQuantity(item.id, item.size, -1, item.color || '')} className="text-zinc-600 hover:text-zinc-950 cursor-pointer"><Minus className="w-3 h-3" /></button>

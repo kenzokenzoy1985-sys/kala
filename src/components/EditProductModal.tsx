@@ -7,6 +7,7 @@ import {
   type StockMap,
   isPerColorStock,
   DEFAULT_FLAT_STOCK,
+  isNoSizeProduct,
 } from './ProductDetailModal';
 
 interface EditProductModalProps {
@@ -78,6 +79,9 @@ export function EditProductModal({
 
   const [flatStock, setFlatStock] = useState<StockMap>({ ...DEFAULT_FLAT_STOCK });
   const [colorStocks, setColorStocks] = useState<Record<string, StockMap>>({});
+  const [hideSize, setHideSize] = useState(false);
+  const [noSizeDefaultStock, setNoSizeDefaultStock] = useState<number>(10);
+  const [noSizeColorStocks, setNoSizeColorStocks] = useState<Record<string, number>>({});
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -161,6 +165,18 @@ export function EditProductModal({
         setSelectedColor('');
       }
     }
+    const noSz = isNoSizeProduct(product);
+    setHideSize(noSz);
+    const nsMap = pAny.no_size_stock && typeof pAny.no_size_stock === 'object' ? pAny.no_size_stock : {};
+    setNoSizeDefaultStock(typeof nsMap.default === 'number' ? nsMap.default : 10);
+    const nsCols: Record<string, number> = {};
+    Object.entries(nsMap).forEach(([k, v]) => {
+      if (k !== '_enabled' && k !== 'default') nsCols[k] = Number(v) || 0;
+    });
+    existingColorsArr.forEach((c) => {
+      if (nsCols[c] === undefined) nsCols[c] = 10;
+    });
+    setNoSizeColorStocks(nsCols);
     setColorInput('');
   }, [product]);
 
@@ -336,6 +352,15 @@ export function EditProductModal({
         label: (product as any).category_label || product.category || 'Lainnya',
       };
 
+      const finalNoSizeStock: Record<string, any> = hideSize
+        ? finalColors.length > 0
+          ? finalColors.reduce(
+              (acc, col) => ({ ...acc, [col]: Math.max(0, Number(noSizeColorStocks[col] ?? 0)) }),
+              { _enabled: true } as Record<string, any>
+            )
+          : { _enabled: true, default: Math.max(0, Number(noSizeDefaultStock) || 0) }
+        : { _enabled: false };
+
       const { error } = await supabase
         .from('products')
         .update({
@@ -350,6 +375,7 @@ export function EditProductModal({
           colors: finalColors,
           color_images: cleanedColorImages,
           stock: finalStock,
+          no_size_stock: finalNoSizeStock,
           description: description.trim(),
         })
         .eq('id', product.id);
@@ -393,6 +419,7 @@ export function EditProductModal({
         colors: finalColors,
         color_images: cleanedColorImages,
         stock: finalStock,
+        no_size_stock: finalNoSizeStock,
         description: description.trim(),
       } as any);
       onClose();
@@ -581,9 +608,22 @@ export function EditProductModal({
 
           {/* Varian Warna & Stok per Ukuran */}
           <div className="space-y-3">
-            <label className="block text-xs font-medium text-neutral-700">
-              Varian Warna & Stok per Ukuran *
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-xs font-medium text-neutral-700">
+                Varian & Stok Produk *
+              </label>
+              <button
+                type="button"
+                onClick={() => setHideSize((v) => !v)}
+                className={`px-3 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                  hideSize
+                    ? 'bg-neutral-900 text-white border-neutral-900'
+                    : 'bg-white text-neutral-700 border-neutral-300 hover:border-neutral-900'
+                }`}
+              >
+                {hideSize ? '✓ Produk Tanpa Size (Aktif)' : 'Sembunyikan Size (Non-Baju)'}
+              </button>
+            </div>
 
             <div className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-3 space-y-2.5">
               <span className="block text-[11px] font-semibold text-neutral-700">
@@ -659,63 +699,108 @@ export function EditProductModal({
               )}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {SIZES.map((sz: SizeKey) => {
-                const isShown = activeStockMap[sz] >= 0;
-                const updateVal = (nextVal: number) => {
-                  if (hasColors && activeCol) {
-                    setColorStocks((prev) => ({
-                      ...prev,
-                      [activeCol]: {
-                        ...(prev[activeCol] || { ...flatStock }),
-                        [sz]: nextVal,
-                      },
-                    }));
-                  } else {
-                    setFlatStock((prev) => ({ ...prev, [sz]: nextVal }));
-                  }
-                };
-
-                return (
-                  <div
-                    key={sz}
-                    className={`border rounded-xl p-2.5 transition ${
-                      isShown
-                        ? 'bg-neutral-50 border-neutral-200'
-                        : 'bg-neutral-100/60 border-dashed border-neutral-300 opacity-75'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-xs font-black text-neutral-900">
-                        Size {sz}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => updateVal(isShown ? -1 : 5)}
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${
-                          isShown
-                            ? 'bg-neutral-900 text-white'
-                            : 'bg-white border border-neutral-300 text-neutral-600'
-                        }`}
+            {hideSize ? (
+              <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3.5 space-y-2.5">
+                <p className="text-xs font-semibold text-neutral-800">
+                  Stok Produk (Tanpa Size)
+                </p>
+                {hasColors ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {detectedColors.map((col) => (
+                      <div
+                        key={col}
+                        className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-neutral-200"
                       >
-                        {isShown ? 'Tampil' : 'Sembunyi'}
-                      </button>
-                    </div>
+                        <span className="text-xs font-medium text-neutral-800 truncate">{col}</span>
+                        <input
+                          type="number"
+                          min={0}
+                          required
+                          value={noSizeColorStocks[col] ?? 0}
+                          onChange={(e) =>
+                            setNoSizeColorStocks((prev) => ({
+                              ...prev,
+                              [col]: Math.max(0, Number(e.target.value) || 0),
+                            }))
+                          }
+                          className="w-20 px-2 py-1 text-xs font-bold text-right border border-neutral-300 rounded-md"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-3 bg-white px-3 py-2.5 rounded-lg border border-neutral-200">
+                    <span className="text-xs font-medium text-neutral-800">Stok Total</span>
                     <input
                       type="number"
                       min={0}
-                      disabled={!isShown}
-                      required={isShown}
-                      value={isShown ? activeStockMap[sz] : 0}
-                      onChange={(e) =>
-                        updateVal(Math.max(0, Number(e.target.value) || 0))
-                      }
-                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-neutral-300 rounded-lg disabled:bg-neutral-100 disabled:text-neutral-400"
+                      required
+                      value={noSizeDefaultStock}
+                      onChange={(e) => setNoSizeDefaultStock(Math.max(0, Number(e.target.value) || 0))}
+                      className="w-24 px-2.5 py-1 text-xs font-bold text-right border border-neutral-300 rounded-md"
                     />
                   </div>
-                );
-              })}
-            </div>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {SIZES.map((sz: SizeKey) => {
+                  const isShown = activeStockMap[sz] >= 0;
+                  const updateVal = (nextVal: number) => {
+                    if (hasColors && activeCol) {
+                      setColorStocks((prev) => ({
+                        ...prev,
+                        [activeCol]: {
+                          ...(prev[activeCol] || { ...flatStock }),
+                          [sz]: nextVal,
+                        },
+                      }));
+                    } else {
+                      setFlatStock((prev) => ({ ...prev, [sz]: nextVal }));
+                    }
+                  };
+
+                  return (
+                    <div
+                      key={sz}
+                      className={`border rounded-xl p-2.5 transition ${
+                        isShown
+                          ? 'bg-neutral-50 border-neutral-200'
+                          : 'bg-neutral-100/60 border-dashed border-neutral-300 opacity-75'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-xs font-black text-neutral-900">
+                          Size {sz}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => updateVal(isShown ? -1 : 5)}
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${
+                            isShown
+                              ? 'bg-neutral-900 text-white'
+                              : 'bg-white border border-neutral-300 text-neutral-600'
+                          }`}
+                        >
+                          {isShown ? 'Tampil' : 'Sembunyi'}
+                        </button>
+                      </div>
+                      <input
+                        type="number"
+                        min={0}
+                        disabled={!isShown}
+                        required={isShown}
+                        value={isShown ? activeStockMap[sz] : 0}
+                        onChange={(e) =>
+                          updateVal(Math.max(0, Number(e.target.value) || 0))
+                        }
+                        className="w-full px-2.5 py-1.5 text-xs bg-white border border-neutral-300 rounded-lg disabled:bg-neutral-100 disabled:text-neutral-400"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Deskripsi Bahan & Ukuran */}
