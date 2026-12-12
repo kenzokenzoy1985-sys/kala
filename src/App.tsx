@@ -136,11 +136,36 @@ export default function App() {
   );
   useEffect(() => {
     const onAdminShortcut = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "p") {
+      if (!(e.metaKey || e.ctrlKey) || !e.shiftKey) return;
+      const k = e.key.toLowerCase();
+      if (k === "p") {
         e.preventDefault();
         if (window.location.hash !== "#admin") {
           window.location.hash = "#admin";
         }
+      } else if (k === "l") {
+        e.preventDefault();
+        if (window.location.hash !== "#admin") {
+          window.location.hash = "#admin";
+        }
+        let savedPass = "";
+        try {
+          savedPass = localStorage.getItem("ws_quick_vault_key") || "";
+        } catch {}
+        if (!savedPass) {
+          const entered = window.prompt("Masukkan password Admin sekali (tersimpan lokal di browser ini untuk Cmd+Shift+L):");
+          if (!entered || !entered.trim()) return;
+          savedPass = entered.trim();
+          try {
+            localStorage.setItem("ws_quick_vault_key", savedPass);
+          } catch {}
+        }
+        setPasswordInput(savedPass);
+        window.setTimeout(() => {
+          const pwEl = document.querySelector('input[type="password"]') as HTMLInputElement | null;
+          const form = pwEl?.closest("form");
+          if (form) form.requestSubmit();
+        }, 80);
       }
     };
     window.addEventListener("keydown", onAdminShortcut);
@@ -1196,7 +1221,7 @@ export default function App() {
               if (authErr) {
                 setLoginError('Username/email atau password admin salah.');
               } else {
-                setIsAdminLoggedIn(true); setPasswordInput(''); setAdminEmailInput('');
+                if (passwordInput) { try { localStorage.setItem("ws_quick_vault_key", passwordInput); } catch {} } setIsAdminLoggedIn(true); setPasswordInput(''); setAdminEmailInput('');
                 setPasswordInput(''); setAdminEmailInput('');
                 setLoginError('');
               }
