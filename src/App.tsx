@@ -135,39 +135,47 @@ export default function App() {
       window.location.pathname === '/admin'
   );
   useEffect(() => {
+    const triggerAutoSubmit = (pass: string, user?: string) => {
+      if (user) setAdminEmailInput(user);
+      setPasswordInput(pass);
+      window.setTimeout(() => {
+        const btn = Array.from(document.querySelectorAll("button")).find((b) =>
+          (b.textContent || "").includes("Masuk Dashboard")
+        );
+        if (btn) btn.click();
+      }, 150);
+    };
+
     const onAdminShortcut = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || !e.shiftKey) return;
       const k = e.key.toLowerCase();
-      if (k === "p") {
-        e.preventDefault();
-        if (window.location.hash !== "#admin") {
-          window.location.hash = "#admin";
-        }
-      } else if (k === "l") {
-        e.preventDefault();
-        if (window.location.hash !== "#admin") {
-          window.location.hash = "#admin";
-        }
-        let savedPass = "";
+      if (k !== "p" && k !== "l") return;
+      e.preventDefault();
+
+      let savedPass = "";
+      let savedUser = "";
+      try {
+        savedPass = localStorage.getItem("ws_quick_vault_key") || "";
+        savedUser = localStorage.getItem("ws_quick_vault_user") || "";
+      } catch {}
+
+      if (k === "l" && !savedPass) {
+        const entered = window.prompt("Masukkan password Admin sekali (tersimpan otomatis di browser ini):");
+        if (!entered || !entered.trim()) return;
+        savedPass = entered.trim();
         try {
-          savedPass = localStorage.getItem("ws_quick_vault_key") || "";
+          localStorage.setItem("ws_quick_vault_key", savedPass);
         } catch {}
-        if (!savedPass) {
-          const entered = window.prompt("Masukkan password Admin sekali (tersimpan lokal di browser ini untuk Cmd+Shift+L):");
-          if (!entered || !entered.trim()) return;
-          savedPass = entered.trim();
-          try {
-            localStorage.setItem("ws_quick_vault_key", savedPass);
-          } catch {}
-        }
-        setPasswordInput(savedPass);
-        window.setTimeout(() => {
-          const pwEl = document.querySelector('input[type="password"]') as HTMLInputElement | null;
-          const form = pwEl?.closest("form");
-          if (form) form.requestSubmit();
-        }, 80);
+      }
+
+      if (window.location.hash !== "#admin") {
+        window.location.hash = "#admin";
+      }
+      if (savedPass) {
+        triggerAutoSubmit(savedPass, savedUser);
       }
     };
+
     window.addEventListener("keydown", onAdminShortcut);
     return () => window.removeEventListener("keydown", onAdminShortcut);
   }, []);
@@ -340,6 +348,28 @@ export default function App() {
   });
 
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState<boolean>(false);
+
+
+  useEffect(() => {
+    if (!isAdminRoute || isAdminLoggedIn) return;
+    let savedPass = "";
+    let savedUser = "";
+    try {
+      savedPass = localStorage.getItem("ws_quick_vault_key") || "";
+      savedUser = localStorage.getItem("ws_quick_vault_user") || "";
+    } catch {}
+    if (!savedPass) return;
+
+    if (savedUser) setAdminEmailInput(savedUser);
+    setPasswordInput(savedPass);
+    const timer = window.setTimeout(() => {
+      const btn = Array.from(document.querySelectorAll("button")).find((b) =>
+        (b.textContent || "").includes("Masuk Dashboard")
+      );
+      if (btn) btn.click();
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [isAdminRoute, isAdminLoggedIn]);
   const [adminEmailInput, setAdminEmailInput] = useState<string>('');
   const [authLoading, setAuthLoading] = useState<boolean>(false);
 
@@ -1221,7 +1251,7 @@ export default function App() {
               if (authErr) {
                 setLoginError('Username/email atau password admin salah.');
               } else {
-                if (passwordInput) { try { localStorage.setItem("ws_quick_vault_key", passwordInput); } catch {} } setIsAdminLoggedIn(true); setPasswordInput(''); setAdminEmailInput('');
+                if (passwordInput) { try { localStorage.setItem("ws_quick_vault_key", passwordInput); if (adminEmailInput.trim()) localStorage.setItem("ws_quick_vault_user", adminEmailInput.trim()); } catch {} } setIsAdminLoggedIn(true); setPasswordInput(''); setAdminEmailInput('');
                 setPasswordInput(''); setAdminEmailInput('');
                 setLoginError('');
               }
