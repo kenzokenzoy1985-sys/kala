@@ -1,6 +1,6 @@
 import Tesseract from 'tesseract.js';
 import React, { useState, useEffect, useMemo } from 'react';
-import { ShoppingBag, Search, X, Plus, Minus, Phone, Lock, Trash2, Upload, LogOut, Image as ImageIcon, Save, QrCode, Copy, Check, CheckCircle2, Package, Download, Pencil, SearchX, RotateCcw } from 'lucide-react';
+import { ShoppingBag, Search, X, Plus, Minus, Phone, Lock, Trash2, Upload, LogOut, Image as ImageIcon, QrCode, Copy, Check, CheckCircle2, Package, Download, Pencil, SearchX, RotateCcw } from 'lucide-react';
 import { createClient } from '@supabase/supabase-js';
 import {
   ProductDetailModal,
@@ -435,6 +435,11 @@ export default function App() {
   const [editingStocks, setEditingStocks] = useState<Record<string, any>>({});
   const [editingNoSizeStocks, setEditingNoSizeStocks] = useState<Record<string, Record<string, any>>>({});
   const [savingStockId, setSavingStockId] = useState<string | null>(null);
+  const [autoSavedStockId, setAutoSavedStockId] = useState<string | null>(null);
+  const [adminSearchQuery, setAdminSearchQuery] = useState('');
+  const stockSaveTimersRef = React.useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const productsRef = React.useRef<Product[]>([]);
+  productsRef.current = products;
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -682,45 +687,57 @@ export default function App() {
     }
   };
 
-  const handleUpdateStock = async (productId: string) => {
+  const persistStockAuto = async (productId: string, payload: { stock?: any; no_size_stock?: any }) => {
     if (!supabase) return;
-    const targetProd = products.find((p) => p.id === productId);
-    if (targetProd && isNoSizeProduct(targetProd)) {
-      const updatedNoSize = {
-        ...((editingNoSizeStocks[productId] && Object.keys(editingNoSizeStocks[productId]).length > 0 ? editingNoSizeStocks[productId] : targetProd.no_size_stock) || { _enabled: true, default: 0 }),
-        _sold_out: Boolean(targetProd.no_size_stock?._sold_out),
-      };
-      setSavingStockId(productId);
-      const { error } = await supabase
-        .from('products')
-        .update({ no_size_stock: updatedNoSize })
-        .eq('id', productId);
-      setSavingStockId(null);
-      if (error) {
-        alert('Gagal update stok: ' + error.message);
-      } else {
-        setProducts((prev) => prev.map((p) => (p.id === productId ? { ...p, no_size_stock: updatedNoSize } : p)));
-        alert('Stok berhasil diperbarui!');
-      }
-      return;
-    }
-
-    const updated = editingStocks[productId];
-    if (!updated) return;
-
     setSavingStockId(productId);
     const { error } = await supabase
       .from('products')
-      .update({ stock: updated })
+      .update(payload)
       .eq('id', productId);
-
     setSavingStockId(null);
     if (error) {
-      alert('Gagal update stok: ' + error.message);
+      alert('Gagal auto-save stok: ' + error.message);
     } else {
-      setProducts((prev) => prev.map((p) => (p.id === productId ? { ...p, stock: updated } : p)));
-      alert('Stok berhasil diperbarui!');
+      setProducts((prev) =>
+        prev.map((p) => (p.id === productId ? { ...p, ...payload } : p))
+      );
+      setAutoSavedStockId(productId);
+      setTimeout(() => {
+        setAutoSavedStockId((cur) => (cur === productId ? null : cur));
+      }, 1800);
     }
+  };
+
+  const triggerAutoSaveNoSize = (productId: string, draftNoSize: any) => {
+    if (stockSaveTimersRef.current[productId]) {
+      clearTimeout(stockSaveTimersRef.current[productId]);
+    }
+    stockSaveTimersRef.current[productId] = setTimeout(() => {
+      const latestProd = productsRef.current.find((p) => p.id === productId);
+      const latestNss =
+        latestProd?.no_size_stock && typeof latestProd.no_size_stock === 'object'
+          ? latestProd.no_size_stock
+          : {};
+      const mergedNoSize = {
+        ...latestNss,
+        ...draftNoSize,
+        _enabled: true,
+        _sold_out: Boolean((latestNss as any)._sold_out),
+        ...(latestNss && (latestNss as any)._sold_out_colors
+          ? { _sold_out_colors: (latestNss as any)._sold_out_colors }
+          : {}),
+      };
+      persistStockAuto(productId, { no_size_stock: mergedNoSize });
+    }, 450);
+  };
+
+  const triggerAutoSaveSized = (productId: string, nextStock: any) => {
+    if (stockSaveTimersRef.current[productId]) {
+      clearTimeout(stockSaveTimersRef.current[productId]);
+    }
+    stockSaveTimersRef.current[productId] = setTimeout(() => {
+      persistStockAuto(productId, { stock: nextStock });
+    }, 450);
   };
 
   const handleToggleSoldOut = async (item: Product) => {
@@ -1801,7 +1818,16 @@ export default function App() {
             </div>
           </div>
         </header>
-        <EditProductModal product={editingProduct} onClose={() => setEditingProduct(null)} supabase={supabase} onUpdated={(updated) => setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))} />
+        <EditProductModal product={editingProduct} onClose={() => setEditingProduct(null)} supabase={supabase} onUpdated={(updated) => {
+          setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+          if (updated?.stock) {
+            setEditingStocks((prev) => ({ ...prev, [updated.id]: updated.stock }));
+          }
+          const nextNss = updated?.no_size_stock;
+          if (nextNss) {
+            setEditingNoSizeStocks((prev) => ({ ...prev, [updated.id]: nextNss }));
+          }
+        }} />
 
         <main className="max-w-4xl mx-auto px-4 pt-6 space-y-8">
           <section className="bg-white border border-neutral-200 rounded-2xl p-5 sm:p-6 shadow-sm">
@@ -2283,9 +2309,31 @@ export default function App() {
           </section>
 
           <section className="bg-white border border-neutral-200 rounded-2xl p-5 sm:p-6 shadow-sm">
-            <h2 className="font-bold text-base mb-4">
-              Daftar Produk & Kelola Stok ({products.length})
-            </h2>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <h2 className="font-bold text-base">
+                  Daftar Produk & Kelola Stok ({products.length})
+                </h2>
+                <div className="relative w-full sm:w-72">
+                  <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={adminSearchQuery}
+                    onChange={(e) => setAdminSearchQuery(e.target.value)}
+                    placeholder="Cari nama produk, kategori, warna..."
+                    className="w-full h-9 pl-8 pr-8 rounded-xl border border-neutral-300 bg-neutral-50 focus:bg-white focus:border-neutral-900 text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none transition"
+                  />
+                  {adminSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setAdminSearchQuery('')}
+                      title="Hapus pencarian"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
 
             {products.length === 0 ? (
               <p className="text-sm text-neutral-500 text-center py-6">
@@ -2293,7 +2341,31 @@ export default function App() {
               </p>
             ) : (
               <div className="divide-y divide-neutral-200">
-                {products.map((item) => {
+                  {(() => {
+                    const q = adminSearchQuery.trim().toLowerCase();
+                    const filteredAdminProducts = q
+                      ? products.filter((p) => {
+                          const hay = [
+                            p.name,
+                            p.category,
+                            p.categoryLabel,
+                            p.tag,
+                            ...(Array.isArray(p.colors) ? p.colors : []),
+                          ]
+                            .filter(Boolean)
+                            .join(' ')
+                            .toLowerCase();
+                          return q.split(/\s+/).every((w) => hay.includes(w));
+                        })
+                      : products;
+                    if (filteredAdminProducts.length === 0) {
+                      return (
+                        <p className="text-sm text-neutral-500 text-center py-6">
+                          Tidak ada produk yang cocok dengan "{adminSearchQuery}".
+                        </p>
+                      );
+                    }
+                    return filteredAdminProducts.map((item) => {
                   const currentEdit = editingStocks[item.id] || item.stock;
                   return (
                     <div key={item.id} className="py-4 space-y-3">
@@ -2344,14 +2416,18 @@ export default function App() {
                                         min={0}
                                         value={currentNoSize[col] ?? 0}
                                         onChange={(e) =>
-                                          setEditingNoSizeStocks((prev) => ({
-                                            ...prev,
-                                            [item.id]: {
-                                              ...(prev[item.id] || currentNoSize),
-                                              _enabled: true,
-                                              [col]: Math.max(0, Number(e.target.value) || 0),
-                                            },
-                                          }))
+                                          {
+                                        const nextVal = Math.max(0, Number(e.target.value) || 0);
+                                        setEditingNoSizeStocks((prev) => {
+                                          const nextObj = {
+                                            ...(prev[item.id] || currentNoSize),
+                                            _enabled: true,
+                                            [col]: nextVal,
+                                          };
+                                          triggerAutoSaveNoSize(item.id, nextObj);
+                                          return { ...prev, [item.id]: nextObj };
+                                        });
+                                      }
                                         }
                                         className="w-12 text-center text-xs font-bold py-0.5 bg-transparent"
                                       />
@@ -2365,14 +2441,18 @@ export default function App() {
                                       min={0}
                                       value={currentNoSize.default ?? 0}
                                       onChange={(e) =>
-                                        setEditingNoSizeStocks((prev) => ({
-                                          ...prev,
-                                          [item.id]: {
-                                            ...(prev[item.id] || currentNoSize),
-                                            _enabled: true,
-                                            default: Math.max(0, Number(e.target.value) || 0),
-                                          },
-                                        }))
+                                        {
+                                    const nextVal = Math.max(0, Number(e.target.value) || 0);
+                                    setEditingNoSizeStocks((prev) => {
+                                      const nextObj = {
+                                        ...(prev[item.id] || currentNoSize),
+                                        _enabled: true,
+                                        default: nextVal,
+                                      };
+                                      triggerAutoSaveNoSize(item.id, nextObj);
+                                      return { ...prev, [item.id]: nextObj };
+                                    });
+                                  }
                                       }
                                       className="w-14 text-center text-xs font-bold py-0.5 bg-transparent"
                                     />
@@ -2393,7 +2473,8 @@ export default function App() {
                             : getStockForColor(currentEdit);
 
                           const updateAdminStockCell = (sz: SizeKey, nextVal: number) => {
-                            setEditingStocks((prev) => {
+                          setEditingStocks((prev) => {
+                            const updatedMap = (() => {
                               const base = prev[item.id] || item.stock;
                               if (hasColors && chosenAdminCol) {
                                 const nextMap: Record<string, StockMap> = {};
@@ -2413,7 +2494,12 @@ export default function App() {
                                   [sz]: nextVal,
                                 },
                               };
-                            });
+                            })();
+                            if (updatedMap[item.id]) {
+                              triggerAutoSaveSized(item.id, updatedMap[item.id]);
+                            }
+                            return updatedMap;
+                          });
                           };
 
                           return (
@@ -2514,15 +2600,21 @@ export default function App() {
                           );
                         })()}
                         <div className="flex items-center justify-end gap-2 ml-auto shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateStock(item.id)}
-                            disabled={savingStockId === item.id}
-                            className="h-8 px-3 rounded-lg bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
-                          >
-                            <Save className="w-3.5 h-3.5" />
-                            {savingStockId === item.id ? 'Menyimpan...' : 'Simpan Stok'}
-                          </button>
+                            <span
+                              className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 border ${
+                                savingStockId === item.id
+                                  ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                  : autoSavedStockId === item.id
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : 'bg-neutral-50 text-neutral-500 border-neutral-200'
+                              }`}
+                            >
+                              {savingStockId === item.id
+                                ? 'Menyimpan...'
+                                : autoSavedStockId === item.id
+                                ? '✓ Tersimpan otomatis'
+                                : 'Auto-save aktif'}
+                            </span>
                           <button
                             type="button"
                             onClick={() => handleToggleSoldOut(item)}
@@ -2546,7 +2638,8 @@ export default function App() {
                       </div>
                     </div>
                   );
-                })}
+                  });
+                  })()}
               </div>
             )}
           </section>
