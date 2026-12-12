@@ -420,6 +420,8 @@ export default function App() {
   const [newDescription, setNewDescription] = useState('');
   const [newStock, setNewStock] = useState<StockMap>({ XS: -1, S: 5, M: 10, L: 10, XL: 5, XXL: -1 });
   const [newColorStocks, setNewColorStocks] = useState<Record<string, StockMap>>({});
+  const [customNewColors, setCustomNewColors] = useState<string[]>([]);
+  const [customColorInput, setCustomColorInput] = useState('');
   const [selectedNewColor, setSelectedNewColor] = useState<string>('');
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
@@ -596,13 +598,10 @@ export default function App() {
           images: uploadedUrls,
           description: newDescription,
           stock: (() => {
-          const cols = Array.from(
-            new Set(
-              Object.values(newPhotoColors)
-                .map((c) => c.trim())
-                .filter((c) => c && c.toLowerCase() !== 'utama')
-            )
-          );
+          const photoCols = Object.values(newPhotoColors)
+            .map((c) => c.trim())
+            .filter((c) => c && c.toLowerCase() !== 'utama');
+          const cols = Array.from(new Set([...photoCols, ...customNewColors.map((c) => c.trim()).filter(Boolean)]));
           if (cols.length > 0) {
             const perCol: Record<string, StockMap> = {};
             cols.forEach((c) => {
@@ -612,7 +611,14 @@ export default function App() {
           }
           return newStock;
         })(),
-          colors: Array.from(new Set(Object.entries(newPhotoColors).map(([i, c]) => uploadedUrls[Number(i)] ? c.trim() : '').filter(Boolean))),
+        colors: Array.from(
+          new Set([
+            ...Object.values(newPhotoColors)
+              .map((c) => c.trim())
+              .filter((c) => c && c.toLowerCase() !== 'utama'),
+            ...customNewColors.map((c) => c.trim()).filter(Boolean),
+          ])
+        ),
         color_images: Object.entries(newPhotoColors).reduce((acc, [idxStr, col]) => {
           const url = uploadedUrls[Number(idxStr)];
           const cleanCol = col.trim();
@@ -633,6 +639,8 @@ export default function App() {
       setNewStock({ XS: -1, S: 5, M: 10, L: 10, XL: 5, XXL: -1 });
       setNewColorStocks({});
       setSelectedNewColor('');
+      setCustomNewColors([]);
+      setCustomColorInput('');
       setImageFiles([]);
       setImagePreviews([]);
       await fetchProducts();
@@ -1819,50 +1827,123 @@ export default function App() {
                   Stok Tersedia per Ukuran (Isi 0 jika ukuran tidak tersedia) *
                 </label>
                 {(() => {
-                  const detectedNewColors = Array.from(
-                    new Set(
-                      Object.values(newPhotoColors)
-                        .map((c) => c.trim())
-                        .filter((c) => c && c.toLowerCase() !== 'utama')
-                    )
-                  );
-                  const hasColors = detectedNewColors.length > 0;
-                  const activeNewCol =
-                    hasColors && detectedNewColors.includes(selectedNewColor) ? selectedNewColor : '';
-                  const activeMap: StockMap = hasColors
-                    ? (activeNewCol ? newColorStocks[activeNewCol] || { ...DEFAULT_FLAT_STOCK } : { ...DEFAULT_FLAT_STOCK })
-                    : newStock;
+                  const photoDetectedColors = Array.from(
+              new Set(
+                Object.values(newPhotoColors)
+                  .map((c) => c.trim())
+                  .filter((c) => c && c.toLowerCase() !== 'utama')
+              )
+            );
+            const detectedNewColors = Array.from(
+              new Set([...photoDetectedColors, ...customNewColors.map((c) => c.trim()).filter(Boolean)])
+            );
+            const addManualColors = () => {
+              const parts = customColorInput
+                .split(',')
+                .map((s) => s.trim())
+                .filter((s) => s && s.toLowerCase() !== 'utama');
+              if (parts.length === 0) return;
+              setCustomNewColors((prev) => Array.from(new Set([...prev, ...parts])));
+              setSelectedNewColor(parts[0]);
+              setCustomColorInput('');
+            };
+            const removeManualColor = (targetCol: string) => {
+              setCustomNewColors((prev) => prev.filter((c) => c !== targetCol));
+              setNewColorStocks((prev) => {
+                const copy = { ...prev };
+                delete copy[targetCol];
+                return copy;
+              });
+              if (selectedNewColor === targetCol) {
+                setSelectedNewColor('');
+              }
+            };
+            const hasColors = detectedNewColors.length > 0;
+            const activeNewCol =
+              hasColors && detectedNewColors.includes(selectedNewColor)
+                ? selectedNewColor
+                : detectedNewColors[0] || '';
+            const activeMap: StockMap = hasColors
+              ? (activeNewCol ? newColorStocks[activeNewCol] || newStock : newStock)
+              : newStock;
 
-                  return (
-                    <div className="space-y-3">
-                      {hasColors && (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] font-semibold text-neutral-500 mr-1">Pilih Warna:</span>
-                          {detectedNewColors.map((col) => {
-                            const active = activeNewCol === col;
-                            return (
+            return (
+              <div className="space-y-3">
+                <div className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-neutral-700">
+                      Varian Warna (Opsional — tambah manual meski foto cuma 1)
+                    </span>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={customColorInput}
+                      onChange={(e) => setCustomColorInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          addManualColors();
+                        }
+                      }}
+                      placeholder="Ketik warna (misal: Maroon, Cream, Pink, Hitam)"
+                      className="flex-1 px-3 py-1.5 text-xs bg-white border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-900"
+                    />
+                    <button
+                      type="button"
+                      onClick={addManualColors}
+                      className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-neutral-900 text-white hover:bg-neutral-800 shrink-0"
+                    >
+                      + Tambah
+                    </button>
+                  </div>
+
+                  {hasColors && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <span className="text-[11px] font-semibold text-neutral-500 mr-1">
+                        Pilih warna untuk atur stok:
+                      </span>
+                      {detectedNewColors.map((col) => {
+                        const active = activeNewCol === col;
+                        const isManual = customNewColors.includes(col) && !photoDetectedColors.includes(col);
+                        return (
+                          <div
+                            key={col}
+                            className={`inline-flex items-center rounded-full border text-xs transition ${
+                              active
+                                ? 'bg-neutral-900 text-white border-neutral-900'
+                                : 'bg-white text-neutral-700 border-neutral-300 hover:border-neutral-500'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setSelectedNewColor(col)}
+                              className="px-3 py-1 font-medium"
+                            >
+                              {col}
+                            </button>
+                            {isManual && (
                               <button
-                                key={col}
                                 type="button"
-                                onClick={() => setSelectedNewColor(col)}
-                                className={`px-3 py-1 rounded-full text-xs font-bold border transition ${
-                                  active
-                                    ? 'bg-neutral-900 text-white border-neutral-900'
-                                    : 'bg-white text-neutral-700 border-neutral-300 hover:border-neutral-900'
+                                onClick={() => removeManualColor(col)}
+                                title="Hapus warna"
+                                className={`pr-2.5 pl-0.5 text-xs font-bold ${
+                                  active ? 'text-neutral-300 hover:text-white' : 'text-neutral-400 hover:text-red-600'
                                 }`}
                               >
-                                {col}
+                                ×
                               </button>
-                            );
-                          })}
-                        </div>
-                      )}
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
 
-                      {hasColors && !activeNewCol ? (
-                        <div className="rounded-xl border border-dashed border-neutral-300 bg-neutral-50 px-3.5 py-3 text-xs text-neutral-500">
-                          Pencet salah satu warna di atas dulu untuk mengatur stok ukurannya.
-                        </div>
-                      ) : (
+                {false ? (
+                  <div />
+                ) : (
                         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
                           {SIZES.map((sz) => {
                             const isShown = activeMap[sz] >= 0;
