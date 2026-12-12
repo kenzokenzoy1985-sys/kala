@@ -130,8 +130,8 @@ export interface Product {
 interface ProductDetailModalProps {
   product: Product | null;
   onClose: () => void;
-  onAddToCart: (product: Product, size: SizeKey, color?: string) => void;
-  onBuyNow?: (product: Product, size: SizeKey, color?: string) => void;
+  onAddToCart: (product: Product, size: SizeKey, color?: string, quantity?: number) => void;
+  onBuyNow?: (product: Product, size: SizeKey, color?: string, quantity?: number) => void;
   formatRupiah: (amount: number) => string;
 }
 
@@ -155,6 +155,7 @@ export function getColorHex(name: string): string | null {
 export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, formatRupiah }: ProductDetailModalProps) {
   const actionSectionRef = useRef<HTMLDivElement>(null);
   const [showOrderScrollHint, setShowOrderScrollHint] = useState(true);
+  const [quantity, setQuantity] = useState<number>(1);
 
   useEffect(() => {
     const el = actionSectionRef.current;
@@ -175,7 +176,13 @@ export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, fo
     setActiveImgIdx(0);
 setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
     setSelectedColor('');
+    setQuantity(1);
   }, [product]);
+
+  useEffect(() => {
+    const maxS = product?.stock?.[selectedSize] ?? 0;
+    setQuantity((q) => (maxS > 0 ? Math.min(Math.max(1, q), maxS) : 1));
+  }, [product, selectedSize]);
 
   if (!product) return null;
 
@@ -183,6 +190,7 @@ setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
   const origPrice = product.originalPrice ?? (product as any).original_price;
   const activeStock = product.stock?.[selectedSize] ?? 0;
   const isTotalOut = SIZES.every((s) => (product.stock?.[s] ?? 0) <= 0);
+  const safeQty = activeStock > 0 ? Math.min(Math.max(1, quantity), activeStock) : 1;
   const colors = product.colors || [];
 
 
@@ -327,7 +335,39 @@ setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
             </div>
           </div>
 
-          <div className="pt-3 border-t border-zinc-100 grid grid-cols-2 gap-2.5">
+          <div className="space-y-2 pt-1">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-zinc-600">Jumlah</span>
+                {activeStock > 0 && (
+                  <span className="text-xs text-zinc-400">Maks. {activeStock} pcs</span>
+                )}
+              </div>
+              <div className="inline-flex items-center rounded-xl border border-zinc-200 bg-zinc-50 p-1">
+                <button
+                  type="button"
+                  disabled={isTotalOut || activeStock <= 0 || safeQty <= 1}
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  aria-label="Kurangi jumlah"
+                  className="w-8 h-8 flex items-center justify-center rounded-lg text-zinc-700 hover:bg-white disabled:opacity-35 disabled:pointer-events-none transition font-semibold"
+                >
+                  −
+                </button>
+                <span className="w-10 text-center text-sm font-semibold text-zinc-900 select-none">
+                  {safeQty}
+                </span>
+                <button
+                  type="button"
+                  disabled={isTotalOut || activeStock <= 0 || safeQty >= activeStock}
+                  onClick={() => setQuantity((q) => Math.min(activeStock, q + 1))}
+                  aria-label="Tambah jumlah"
+                  className="w-8 h-8 flex items-center justify-center rounded-lg text-zinc-700 hover:bg-white disabled:opacity-35 disabled:pointer-events-none transition font-semibold"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-zinc-100 grid grid-cols-2 gap-2.5">
             <button type="button" disabled={isTotalOut || activeStock <= 0} onClick={() => { onAddToCart(product, selectedSize, selectedColor || colors[0] || ''); onClose(); }} className="py-3 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-300 disabled:bg-zinc-50 disabled:text-zinc-300 text-zinc-900 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition cursor-pointer disabled:cursor-not-allowed">
               <ShoppingBag className="w-4 h-4" />
               {isTotalOut ? 'Habis' : '+ Keranjang'}

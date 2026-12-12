@@ -614,10 +614,11 @@ export default function App() {
   const selectedCount = selectedCart.reduce((sum, item) => sum + item.quantity, 0);
   const allCartSelected = cart.length > 0 && cart.every((item) => item.selected !== false);
 
-  const addToCart = (product: Product, customSize?: SizeKey, customColor?: string, openDrawer = false) => {
+  const addToCart = (product: Product, customSize?: SizeKey, customColor?: string, openDrawer = false, customQty: number = 1) => {
     const size = customSize || getActiveSizeForProduct(product);
     const color = customColor !== undefined ? customColor : (selectedColors[product.id] || product.colors?.[0] || '');
     const availableStock = product.stock?.[size] ?? 0;
+    const addQty = Math.max(1, Math.floor(customQty || 1));
     if (availableStock <= 0) {
       alert(`Maaf, stok ukuran ${size} untuk ${product.name} sedang habis.`);
       return;
@@ -625,18 +626,18 @@ export default function App() {
     setCart((prev) => {
       const existing = prev.find((i) => i.id === product.id && i.size === size && (i.color || '') === color);
       const currentQty = existing ? existing.quantity : 0;
-      if (currentQty + 1 > availableStock) {
+      if (currentQty + addQty > availableStock) {
         alert(`Stok ukuran ${size} hanya tersisa ${availableStock} pcs.`);
         return prev;
       }
       if (existing) {
         return prev.map((i) =>
           i.id === product.id && i.size === size && (i.color || '') === color
-            ? { ...i, quantity: i.quantity + 1, selected: true }
+            ? { ...i, quantity: i.quantity + addQty, selected: true }
             : i
         );
       }
-      return [...prev, { ...product, size, color, quantity: 1, selected: true }];
+      return [...prev, { ...product, size, color, quantity: addQty, selected: true }];
     });
     if (openDrawer) {
       setIsCartOpen(true);
@@ -646,8 +647,8 @@ export default function App() {
     }
   };
 
-  const buyNow = (product: Product, customSize?: SizeKey, customColor?: string) => {
-    addToCart(product, customSize, customColor, true);
+  const buyNow = (product: Product, customSize?: SizeKey, customColor?: string, customQty: number = 1) => {
+    addToCart(product, customSize, customColor, true, customQty);
   };
 
   const toggleCartItem = (id: string, size: SizeKey, color = '') => {
@@ -2240,7 +2241,7 @@ export default function App() {
         product={selectedProductModal}
         onClose={() => setSelectedProductModal(null)}
         onAddToCart={(product, size, color) => addToCart(product, size, color, false)}
-        onBuyNow={(product, size, color) => buyNow(product, size, color)}
+        onBuyNow={(product, size, color, qty) => buyNow(product, size, color, qty)}
         formatRupiah={formatRupiah}
       />
 
