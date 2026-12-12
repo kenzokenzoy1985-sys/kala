@@ -449,15 +449,38 @@ export default function App() {
     try {
       const uploadedUrls: string[] = [];
 
+      const compressImage = (rawFile: File): Promise<Blob | File> =>
+        new Promise((resolve) => {
+          if (!rawFile.type.startsWith('image/')) return resolve(rawFile);
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+              const maxDim = 1080;
+              const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.round(img.width * scale);
+              canvas.height = Math.round(img.height * scale);
+              const ctx = canvas.getContext('2d');
+              ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
+              canvas.toBlob((blob) => resolve(blob || rawFile), 'image/jpeg', 0.8);
+            };
+            img.onerror = () => resolve(rawFile);
+            img.src = ev.target?.result as string;
+          };
+          reader.onerror = () => resolve(rawFile);
+          reader.readAsDataURL(rawFile);
+        });
+
       for (const file of imageFiles) {
-        const fileExt = file.name.split('.').pop();
+        const compressed = await compressImage(file);
         const fileName = `${Date.now()}-${Math.random()
           .toString(36)
-          .substring(2)}.${fileExt}`;
+          .substring(2)}.jpg`;
 
         const { error: uploadError } = await supabase.storage
           .from('product-images')
-          .upload(fileName, file);
+          .upload(fileName, compressed, { contentType: 'image/jpeg' });
 
         if (uploadError) throw uploadError;
 
@@ -540,6 +563,25 @@ export default function App() {
     if (!supabase) return;
     const confirmDelete = window.confirm(`Yakin mau hapus "${name}"?`);
     if (!confirmDelete) return;
+
+    const target = products.find((p) => p.id === id);
+    if (target) {
+      const urls = [
+        target.image,
+        ...(target.images || []),
+        ...Object.values((target as any).color_images || {}),
+      ].filter(Boolean) as string[];
+      const paths = Array.from(
+        new Set(
+          urls
+            .map((u) => u.split('/product-images/')[1]?.split('?')[0])
+            .filter(Boolean)
+        )
+      );
+      if (paths.length) {
+        await supabase.storage.from('product-images').remove(paths);
+      }
+    }
 
     const { error } = await supabase.from('products').delete().eq('id', id);
     if (error) {
