@@ -108,8 +108,13 @@ const renderFormattedDescription = (raw: string) => {
   );
 };
 
-export type SizeKey = 'S' | 'M' | 'L' | 'XL';
-export const SIZES: SizeKey[] = ['S', 'M', 'L', 'XL'];
+export type SizeKey = 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL';
+export const SIZES: SizeKey[] = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+export const isSizeVisible = (stock: Partial<Record<SizeKey, number>> | undefined, sz: SizeKey): boolean => {
+  const val = stock?.[sz];
+  if (val === undefined || val === null) return sz !== 'XS' && sz !== 'XXL';
+  return val >= 0;
+};
 export type StockMap = Record<SizeKey, number>;
 
 export interface Product {
@@ -174,7 +179,8 @@ export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, fo
   useEffect(() => {
     if (!product) return;
     setActiveImgIdx(0);
-setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
+const vis = SIZES.filter((s) => isSizeVisible(product.stock, s));
+    setSelectedSize(vis.find((s) => (product.stock?.[s] ?? 0) > 0) || vis[0] || 'M');
     setSelectedColor('');
     setQuantity(1);
   }, [product]);
@@ -189,7 +195,8 @@ setSelectedSize(SIZES.find((s) => (product.stock?.[s] ?? 0) > 0) || 'M');
   const images = product.images?.length ? product.images : product.image ? [product.image] : [];
   const origPrice = product.originalPrice ?? (product as any).original_price;
   const activeStock = product.stock?.[selectedSize] ?? 0;
-  const isTotalOut = SIZES.every((s) => (product.stock?.[s] ?? 0) <= 0);
+  const visibleSizes = SIZES.filter((s) => isSizeVisible(product.stock, s));
+  const isTotalOut = visibleSizes.length === 0 || visibleSizes.every((s) => (product.stock?.[s] ?? 0) <= 0);
   const safeQty = activeStock > 0 ? Math.min(Math.max(1, quantity), activeStock) : 1;
   const colors = product.colors || [];
 

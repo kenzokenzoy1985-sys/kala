@@ -8,6 +8,7 @@ import {
   type SizeKey,
   SIZES,
   type StockMap,
+  isSizeVisible,
 } from './components/ProductDetailModal';
 import { OrderTrackingModal } from './components/OrderTrackingModal';
 import { AdminOrdersSection } from './components/AdminOrdersSection';
@@ -60,7 +61,7 @@ const FALLBACK_PRODUCTS: Product[] = [
     ],
     description:
       'Cotton Combed 16s Heavyweight 235 GSM. Potongan boxy modern, kerah rib tebal anti melar.',
-    stock: { S: 5, M: 8, L: 4, XL: 2 },
+    stock: { XS: -1, S: 5, M: 8, L: 4, XL: 2, XXL: -1 },
   },
 ];
 
@@ -71,11 +72,20 @@ const formatRupiah = (amount: number) =>
     maximumFractionDigits: 0,
   }).format(amount);
 
+const parseStockVal = (val: any, def: number): number => {
+  if (val === undefined || val === null || val === '') return def;
+  const n = Number(val);
+  if (Number.isNaN(n)) return def;
+  return n < 0 ? -1 : Math.floor(n);
+};
+
 const normalizeStock = (raw: any): StockMap => ({
-  S: Number(raw?.S ?? 0),
-  M: Number(raw?.M ?? 0),
-  L: Number(raw?.L ?? 0),
-  XL: Number(raw?.XL ?? 0),
+  XS: parseStockVal(raw?.XS, -1),
+  S: parseStockVal(raw?.S, 0),
+  M: parseStockVal(raw?.M, 0),
+  L: parseStockVal(raw?.L, 0),
+  XL: parseStockVal(raw?.XL, 0),
+  XXL: parseStockVal(raw?.XXL, -1),
 });
 
 const JABODETABEK_PRESETS: Array<{ id: number; label: string; city_name: string; district_name: string; subdistrict_name: string; province_name: string; zip_code: string }> = [
@@ -325,12 +335,7 @@ export default function App() {
   const [newOriginalPrice, setNewOriginalPrice] = useState('');
   const [newTag, setNewTag] = useState('');
   const [newDescription, setNewDescription] = useState('');
-  const [newStock, setNewStock] = useState<StockMap>({
-    S: 5,
-    M: 10,
-    L: 10,
-    XL: 5,
-  });
+  const [newStock, setNewStock] = useState<StockMap>({ XS: -1, S: 5, M: 10, L: 10, XL: 5, XXL: -1 });
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
 
@@ -526,7 +531,7 @@ export default function App() {
       setNewTag('');
       setNewDescription('');
       setNewPhotoColors({});
-      setNewStock({ S: 5, M: 10, L: 10, XL: 5 });
+      setNewStock({ XS: -1, S: 5, M: 10, L: 10, XL: 5, XXL: -1 });
       setImageFiles([]);
       setImagePreviews([]);
       await fetchProducts();
@@ -604,10 +609,11 @@ export default function App() {
   }, [products, selectedCategory, searchQuery]);
 
   const getActiveSizeForProduct = (product: Product): SizeKey => {
+    const vis = SIZES.filter((sz) => isSizeVisible(product.stock, sz));
     const chosen = selectedSizes[product.id];
-    if (chosen && product.stock[chosen] > 0) return chosen;
-    const firstAvailable = SIZES.find((sz) => product.stock[sz] > 0);
-    return chosen || firstAvailable || 'M';
+    if (chosen && vis.includes(chosen) && (product.stock?.[chosen] ?? 0) > 0) return chosen;
+    const firstAvailable = vis.find((sz) => (product.stock?.[sz] ?? 0) > 0);
+    return (chosen && vis.includes(chosen) ? chosen : undefined) || firstAvailable || vis[0] || 'M';
   };
 
   const selectedCart = cart.filter((item) => item.selected !== false);
@@ -1655,30 +1661,54 @@ export default function App() {
                 <label className="block text-xs font-medium text-neutral-700 mb-1.5">
                   Stok Tersedia per Ukuran (Isi 0 jika ukuran tidak tersedia) *
                 </label>
-                <div className="grid grid-cols-4 gap-3">
-                  {SIZES.map((sz) => (
-                    <div
-                      key={sz}
-                      className="bg-neutral-50 border border-neutral-200 rounded-xl p-2.5 text-center"
-                    >
-                      <span className="block text-xs font-black text-neutral-700 mb-1">
-                        Size {sz}
-                      </span>
-                      <input
-                        type="number"
-                        min={0}
-                        required
-                        value={newStock[sz]}
-                        onChange={(e) =>
-                          setNewStock((prev) => ({
-                            ...prev,
-                            [sz]: Math.max(0, Number(e.target.value)),
-                          }))
-                        }
-                        className="w-full text-center font-bold text-sm px-2 py-1.5 bg-white border border-neutral-300 rounded-lg focus:outline-none focus:border-black"
-                      />
-                    </div>
-                  ))}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                  {SIZES.map((sz) => {
+                    const isShown = newStock[sz] >= 0;
+                    return (
+                      <div
+                        key={sz}
+                        className={`border rounded-xl p-2.5 transition ${
+                          isShown
+                            ? 'bg-neutral-50 border-neutral-200'
+                            : 'bg-neutral-100/60 border-dashed border-neutral-200 opacity-65'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1 mb-1.5">
+                          <span className="text-xs font-black text-neutral-800">Size {sz}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setNewStock((prev) => ({
+                                ...prev,
+                                [sz]: prev[sz] >= 0 ? -1 : 5,
+                              }))
+                            }
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition ${
+                              isShown
+                                ? 'bg-neutral-900 text-white hover:bg-neutral-700'
+                                : 'bg-white border border-neutral-300 text-neutral-500 hover:text-neutral-800'
+                            }`}
+                          >
+                            {isShown ? 'Tampil' : 'Sembunyi'}
+                          </button>
+                        </div>
+                        <input
+                          type="number"
+                          min={0}
+                          disabled={!isShown}
+                          required={isShown}
+                          value={isShown ? newStock[sz] : 0}
+                          onChange={(e) =>
+                            setNewStock((prev) => ({
+                              ...prev,
+                              [sz]: Math.max(0, Number(e.target.value)),
+                            }))
+                          }
+                          className="w-full px-2 py-1.5 text-center text-sm font-bold bg-white border border-neutral-200 rounded-lg disabled:bg-neutral-100 disabled:text-neutral-400"
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -1766,28 +1796,52 @@ export default function App() {
 
                       <div className="flex flex-wrap items-center justify-between gap-2 bg-neutral-50 p-2.5 rounded-xl border border-neutral-100">
                         <div className="flex items-center gap-2">
-                          {SIZES.map((sz) => (
-                            <div key={sz} className="flex items-center gap-1">
-                              <span className="text-[11px] font-bold text-neutral-500">
-                                {sz}:
-                              </span>
-                              <input
-                                type="number"
-                                min={0}
-                                value={currentEdit[sz]}
-                                onChange={(e) =>
-                                  setEditingStocks((prev) => ({
-                                    ...prev,
-                                    [item.id]: {
-                                      ...currentEdit,
-                                      [sz]: Math.max(0, Number(e.target.value)),
-                                    },
-                                  }))
-                                }
-                                className="w-12 text-center text-xs font-bold py-1 bg-white border border-neutral-300 rounded-md"
-                              />
-                            </div>
-                          ))}
+                          {SIZES.map((sz) => {
+                            const isShown = (currentEdit[sz] ?? 0) >= 0;
+                            return (
+                              <div
+                                key={sz}
+                                className={`flex items-center gap-1 px-1.5 py-1 rounded-lg border ${
+                                  isShown ? 'bg-white border-neutral-200' : 'bg-neutral-100 border-dashed border-neutral-200 opacity-65'
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  title={isShown ? `Sembunyikan size ${sz}` : `Tampilkan size ${sz}`}
+                                  onClick={() =>
+                                    setEditingStocks((prev) => ({
+                                      ...prev,
+                                      [item.id]: {
+                                        ...currentEdit,
+                                        [sz]: isShown ? -1 : 0,
+                                      },
+                                    }))
+                                  }
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold transition ${
+                                    isShown ? 'bg-neutral-900 text-white' : 'bg-neutral-200 text-neutral-500'
+                                  }`}
+                                >
+                                  {sz}
+                                </button>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  disabled={!isShown}
+                                  value={isShown ? currentEdit[sz] : 0}
+                                  onChange={(e) =>
+                                    setEditingStocks((prev) => ({
+                                      ...prev,
+                                      [item.id]: {
+                                        ...currentEdit,
+                                        [sz]: Math.max(0, Number(e.target.value)),
+                                      },
+                                    }))
+                                  }
+                                  className="w-11 text-center text-xs font-bold py-0.5 bg-transparent disabled:text-neutral-400"
+                                />
+                              </div>
+                            );
+                          })}
                         </div>
                         <button
                           onClick={() => handleUpdateStock(item.id)}
@@ -2119,7 +2173,8 @@ export default function App() {
                   .sort((a, b) => sortBy === 'price-asc' ? a.price - b.price : sortBy === 'price-desc' ? b.price - a.price : 0)
                   .map((product) => {
                     void setSelectedSizes;
-                    const isSoldOut = SIZES.every((sz) => (product.stock?.[sz] ?? 0) <= 0);
+                    const visibleCardSizes = SIZES.filter((sz) => isSizeVisible(product.stock, sz));
+            const isSoldOut = visibleCardSizes.length === 0 || visibleCardSizes.every((sz) => (product.stock?.[sz] ?? 0) <= 0);
                     const images = product.images?.length ? product.images : product.image ? [product.image] : [];
                     const origPrice = product.originalPrice ?? (product as any).original_price;
                     const colors = product.colors || [];
