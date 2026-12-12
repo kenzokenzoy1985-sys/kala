@@ -14,7 +14,6 @@ export function EditProductModal({ product, onClose, supabase, onUpdated }: Edit
   const [price, setPrice] = useState('');
   const [originalPrice, setOriginalPrice] = useState('');
   const [tag, setTag] = useState('');
-  const [colors, setColors] = useState('');
   const [photoColorMap, setPhotoColorMap] = useState<Record<string, string>>({});
   const [description, setDescription] = useState('');
   const [saving, setSaving] = useState(false);
@@ -26,7 +25,6 @@ export function EditProductModal({ product, onClose, supabase, onUpdated }: Edit
     const orig = product.originalPrice ?? (product as any).original_price;
     setOriginalPrice(orig ? String(orig) : '');
     setTag(product.tag || '');
-    setColors((product.colors || []).join(', '));
     setPhotoColorMap((product as any).color_images || (product as any).colorImages || {});
     setDescription(product.description || '');
   }, [product]);
@@ -42,10 +40,14 @@ export function EditProductModal({ product, onClose, supabase, onUpdated }: Edit
     if (!supabase) return;
     setSaving(true);
     try {
-      const parsedColors = colors.split(',').map((c) => c.trim()).filter(Boolean);
       const cleanedColorImages: Record<string, string> = {};
+      const parsedColors: string[] = [];
       Object.entries(photoColorMap).forEach(([colorKey, url]) => {
-        if (colorKey && url && parsedColors.includes(colorKey)) cleanedColorImages[colorKey] = url;
+        const cleanCol = colorKey.trim();
+        if (cleanCol && url) {
+          cleanedColorImages[cleanCol] = url;
+          if (!parsedColors.includes(cleanCol)) parsedColors.push(cleanCol);
+        }
       });
       const numPrice = Number(price);
       const numOrig = originalPrice ? Number(originalPrice) : null;
@@ -105,16 +107,10 @@ export function EditProductModal({ product, onClose, supabase, onUpdated }: Edit
               <input type="number" value={originalPrice} onChange={(e) => setOriginalPrice(e.target.value)} placeholder="Kosongkan jika tidak diskon" className="w-full border border-neutral-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-black" />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-neutral-600 mb-1">Pilihan Warna (pisah koma)</label>
-              <input type="text" value={colors} onChange={(e) => setColors(e.target.value)} placeholder="Hitam, Putih, Navy" className="w-full border border-neutral-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-black" />
-            </div>
-            <div>
+          <div>
               <label className="block text-xs font-medium text-neutral-600 mb-1">Label / Tag (Opsional)</label>
               <input type="text" value={tag} onChange={(e) => setTag(e.target.value)} placeholder="Best Seller / New" className="w-full border border-neutral-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-black" />
             </div>
-          </div>
           <div>
             <label className="block text-xs font-medium text-neutral-600 mb-1">Deskripsi</label>
             <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className="w-full border border-neutral-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-black" />

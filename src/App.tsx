@@ -254,7 +254,6 @@ export default function App() {
   }, [destQuery, selectedDest, forceRemoteSearch]);
   const [customerPhone, setCustomerPhone] = useState<string>('');
   const [selectedColors, setSelectedColors] = useState<Record<string, string>>({});
-  const [newColors, setNewColors] = useState<string>('');
   const [newPhotoColors, setNewPhotoColors] = useState<Record<number, string>>({});
   const [isQrisOpen, setIsQrisOpen] = useState<boolean>(false);
   useEffect(() => { if (isQrisOpen) setPaymentMethod(null); }, [isQrisOpen]);
@@ -485,10 +484,11 @@ export default function App() {
           images: uploadedUrls,
           description: newDescription,
           stock: newStock,
-          colors: newColors.split(',').map((c) => c.trim()).filter(Boolean),
+          colors: Array.from(new Set(Object.entries(newPhotoColors).map(([i, c]) => uploadedUrls[Number(i)] ? c.trim() : '').filter(Boolean))),
         color_images: Object.entries(newPhotoColors).reduce((acc, [idxStr, col]) => {
           const url = uploadedUrls[Number(idxStr)];
-          if (col && url) acc[col] = url;
+          const cleanCol = col.trim();
+          if (cleanCol && url) acc[cleanCol] = url;
           return acc;
         }, {} as Record<string, string>),
         },
@@ -501,7 +501,6 @@ export default function App() {
       setNewOriginalPrice('');
       setNewTag('');
       setNewDescription('');
-      setNewColors('');
       setNewPhotoColors({});
       setNewStock({ S: 5, M: 10, L: 10, XL: 5 });
       setImageFiles([]);
@@ -1475,20 +1474,17 @@ export default function App() {
                               draggable={false}
                               className="h-36 w-28 object-cover rounded-lg border border-neutral-200 pointer-events-none select-none"
                             />
-                            {idx === 0 ? (
-                              <span className="absolute top-1.5 left-1.5 bg-black text-white text-[10px] font-bold px-2 py-0.5 rounded-md pointer-events-none">
-                                Utama
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => movePhoto(idx, 0)}
-                                title="Jadikan foto utama"
-                                className="absolute top-1.5 left-1.5 bg-black/75 hover:bg-black text-white text-[10px] font-bold px-2 py-0.5 rounded-md"
-                              >
-                                Set Utama
-                              </button>
-                            )}
+                            <input
+                          type="text"
+                          value={newPhotoColors[idx] || ''}
+                          onChange={(e) => setNewPhotoColors((prev) => ({ ...prev, [idx]: e.target.value }))}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onTouchStart={(e) => e.stopPropagation()}
+                          onClick={(e) => e.stopPropagation()}
+                          placeholder={idx === 0 ? 'Utama / Warna' : 'Warna...'}
+                          className="absolute top-1.5 left-1.5 w-20 bg-black/85 focus:bg-black text-white placeholder-white/70 text-[10px] font-medium px-2 py-0.5 rounded-md border border-white/20 focus:border-white focus:outline-none"
+                        />
                             <button
                               type="button"
                               onClick={() => removePhoto(idx)}
@@ -1668,12 +1664,7 @@ export default function App() {
                   className="w-full px-3.5 py-2 border border-neutral-300 rounded-xl text-sm focus:outline-none focus:border-black"
                 />
               </div>
-                  <div>
-                    <label className="block text-xs font-medium text-neutral-600 mb-1">Pilihan Warna (pisahkan dengan koma)</label>
-                    <input type="text" value={newColors} onChange={(e) => setNewColors(e.target.value)} placeholder="Contoh: Hitam, Putih, Navy, Cream" className="w-full border border-neutral-300 rounded-lg px-3 py-2 text-sm text-neutral-900" />
-                  </div>
-
-              <button
+                  <button
                 type="submit"
                 disabled={isSubmitting}
                 className="w-full py-3 bg-black text-white font-semibold rounded-xl text-sm flex items-center justify-center gap-2 hover:bg-neutral-800 disabled:opacity-50"
