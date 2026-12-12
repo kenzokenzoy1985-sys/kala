@@ -135,44 +135,49 @@ export default function App() {
       window.location.pathname === '/admin'
   );
   useEffect(() => {
-    const triggerAutoSubmit = (pass: string, user?: string) => {
-      if (user) setAdminEmailInput(user);
-      setPasswordInput(pass);
-      window.setTimeout(() => {
-        const btn = Array.from(document.querySelectorAll("button")).find((b) =>
-          (b.textContent || "").includes("Masuk Dashboard")
-        );
-        if (btn) btn.click();
-      }, 150);
-    };
-
     const onAdminShortcut = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || !e.shiftKey) return;
       const k = e.key.toLowerCase();
-      if (k !== "p" && k !== "l") return;
-      e.preventDefault();
 
-      let savedPass = "";
-      let savedUser = "";
-      try {
-        savedPass = localStorage.getItem("ws_quick_vault_key") || "";
-        savedUser = localStorage.getItem("ws_quick_vault_user") || "";
-      } catch {}
+      // Cmd+Shift+P: cuma pindah ke halaman #admin (tetap terkunci login)
+      if (k === "p") {
+        e.preventDefault();
+        if (window.location.hash !== "#admin") {
+          window.location.hash = "#admin";
+        }
+        return;
+      }
 
-      if (k === "l" && !savedPass) {
-        const entered = window.prompt("Masukkan password Admin sekali (tersimpan otomatis di browser ini):");
-        if (!entered || !entered.trim()) return;
-        savedPass = entered.trim();
+      // Cmd+Shift+L: HANYA aktif kalau sudah di dalam halaman #admin
+      if (k === "l") {
+        if (window.location.hash !== "#admin") return;
+        e.preventDefault();
+
+        let savedPass = "";
+        let savedUser = "";
         try {
-          localStorage.setItem("ws_quick_vault_key", savedPass);
+          savedPass = localStorage.getItem("ws_quick_vault_key") || "";
+          savedUser = localStorage.getItem("ws_quick_vault_user") || "";
         } catch {}
-      }
 
-      if (window.location.hash !== "#admin") {
-        window.location.hash = "#admin";
-      }
-      if (savedPass) {
-        triggerAutoSubmit(savedPass, savedUser);
+        if (!savedPass) {
+          const entered = window.prompt("Masukkan password Admin sekali (tersimpan lokal di browser ini untuk Cmd+Shift+L):");
+          if (!entered || !entered.trim()) return;
+          savedPass = entered.trim();
+          try {
+            localStorage.setItem("ws_quick_vault_key", savedPass);
+          } catch {}
+        }
+
+        if (savedUser) setAdminEmailInput(savedUser);
+        setPasswordInput(savedPass);
+
+        window.setTimeout(() => {
+          const btn = Array.from(document.querySelectorAll("button")).find((b) =>
+            (b.textContent || "").includes("Masuk Dashboard")
+          );
+          if (btn) btn.click();
+        }, 150);
       }
     };
 
@@ -348,28 +353,6 @@ export default function App() {
   });
 
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState<boolean>(false);
-
-
-  useEffect(() => {
-    if (!isAdminRoute || isAdminLoggedIn) return;
-    let savedPass = "";
-    let savedUser = "";
-    try {
-      savedPass = localStorage.getItem("ws_quick_vault_key") || "";
-      savedUser = localStorage.getItem("ws_quick_vault_user") || "";
-    } catch {}
-    if (!savedPass) return;
-
-    if (savedUser) setAdminEmailInput(savedUser);
-    setPasswordInput(savedPass);
-    const timer = window.setTimeout(() => {
-      const btn = Array.from(document.querySelectorAll("button")).find((b) =>
-        (b.textContent || "").includes("Masuk Dashboard")
-      );
-      if (btn) btn.click();
-    }, 180);
-    return () => window.clearTimeout(timer);
-  }, [isAdminRoute, isAdminLoggedIn]);
   const [adminEmailInput, setAdminEmailInput] = useState<string>('');
   const [authLoading, setAuthLoading] = useState<boolean>(false);
 
