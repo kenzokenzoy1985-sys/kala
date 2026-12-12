@@ -14,6 +14,7 @@ import {
   DEFAULT_FLAT_STOCK,
   isNoSizeProduct,
   getNoSizeStockCount,
+  isManualSoldOut,
 } from './components/ProductDetailModal';
 import { OrderTrackingModal } from './components/OrderTrackingModal';
 import { AdminOrdersSection } from './components/AdminOrdersSection';
@@ -685,7 +686,10 @@ export default function App() {
     if (!supabase) return;
     const targetProd = products.find((p) => p.id === productId);
     if (targetProd && isNoSizeProduct(targetProd)) {
-      const updatedNoSize = (editingNoSizeStocks[productId] && Object.keys(editingNoSizeStocks[productId]).length > 0 ? editingNoSizeStocks[productId] : targetProd.no_size_stock) || { _enabled: true, default: 0 };
+      const updatedNoSize = {
+        ...((editingNoSizeStocks[productId] && Object.keys(editingNoSizeStocks[productId]).length > 0 ? editingNoSizeStocks[productId] : targetProd.no_size_stock) || { _enabled: true, default: 0 }),
+        _sold_out: Boolean(targetProd.no_size_stock?._sold_out),
+      };
       setSavingStockId(productId);
       const { error } = await supabase
         .from('products')
@@ -716,6 +720,29 @@ export default function App() {
     } else {
       setProducts((prev) => prev.map((p) => (p.id === productId ? { ...p, stock: updated } : p)));
       alert('Stok berhasil diperbarui!');
+    }
+  };
+
+  const handleToggleSoldOut = async (item: Product) => {
+    if (!supabase) return;
+    const nextSoldOut = !isManualSoldOut(item);
+    const nextNoSize = {
+      ...(item.no_size_stock && typeof item.no_size_stock === 'object' ? item.no_size_stock : {}),
+      _sold_out: nextSoldOut,
+    };
+    setSavingStockId(item.id);
+    const { error } = await supabase
+      .from('products')
+      .update({ no_size_stock: nextNoSize })
+      .eq('id', item.id);
+    setSavingStockId(null);
+    if (error) {
+      alert('Gagal mengubah status Sold Out: ' + error.message);
+    } else {
+      setProducts((prev) =>
+        prev.map((p) => (p.id === item.id ? { ...p, no_size_stock: nextNoSize } : p))
+      );
+      setEditingNoSizeStocks((prev) => ({ ...prev, [item.id]: nextNoSize }));
     }
   };
 
@@ -778,6 +805,10 @@ export default function App() {
   const allCartSelected = cart.length > 0 && cart.every((item) => item.selected !== false);
 
   const addToCart = (product: Product, customSize?: SizeKey, customColor?: string, openDrawer = false, customQty: number = 1) => {
+    if (isManualSoldOut(product)) {
+      alert(`Maaf, ${product.name} sedang Sold Out.`);
+      return;
+    }
     const noSize = isNoSizeProduct(product);
     const size = noSize ? ('' as SizeKey) : (customSize || getActiveSizeForProduct(product));
     const color = customColor !== undefined ? customColor : (selectedColors[product.id] || product.colors?.[0] || '');
@@ -2432,6 +2463,18 @@ export default function App() {
                             ? 'Menyimpan...'
                             : 'Simpan Stok'}
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSoldOut(item)}
+                          disabled={savingStockId === item.id}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer disabled:opacity-50 ${
+                            isManualSoldOut(item)
+                              ? 'bg-red-600 hover:bg-red-700 text-white border-red-600'
+                              : 'bg-white hover:bg-neutral-100 text-neutral-700 border-neutral-300'
+                          }`}
+                        >
+                          {isManualSoldOut(item) ? '✓ Sold Out' : 'Sold Out'}
+                        </button>
                         <button type="button" onClick={() => setEditingProduct(item)} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-300 hover:bg-neutral-100 text-xs font-medium text-neutral-700 transition cursor-pointer">
                           <Pencil className="w-3.5 h-3.5" /> Edit
                         </button>
@@ -2759,7 +2802,7 @@ export default function App() {
             const noSizeCard = isNoSizeProduct(product);
             const cardColorStock = getStockForColor(product.stock, activeColor);
             const visibleCardSizes = noSizeCard ? [] : SIZES.filter((sz) => isSizeVisible(cardColorStock, sz));
-            const isSoldOut = noSizeCard
+            const isSoldOut = isManualSoldOut(product) || (noSizeCard
               ? cardHasColors
                 ? colors.every((c) => getNoSizeStockCount(product, c) <= 0)
                 : getNoSizeStockCount(product) <= 0
@@ -2769,7 +2812,7 @@ export default function App() {
                   const vs = SIZES.filter((sz) => isSizeVisible(cs, sz));
                   return vs.length === 0 || vs.every((sz) => (cs[sz] ?? 0) <= 0);
                 })
-              : visibleCardSizes.length === 0 || visibleCardSizes.every((sz) => (cardColorStock[sz] ?? 0) <= 0);
+              : visibleCardSizes.length === 0 || visibleCardSizes.every((sz) => (cardColorStock[sz] ?? 0) <= 0));
             const images = product.images?.length ? product.images : product.image ? [product.image] : [];
             const origPrice = product.originalPrice ?? (product as any).original_price;
 
@@ -2785,7 +2828,7 @@ export default function App() {
                               <img loading="lazy" decoding="async"
                                 src={images[0]}
                                 alt={product.name}
-                                className={`w-full h-full object-contain bg-zinc-100 transition duration-500 ${images[1] ? 'group-hover:opacity-0' : 'group-hover:scale-105'}`}
+                                className={`w-full h-full object-contain bg-zinc-100 transition duration-500 ${isSoldOut ? 'grayscale opacity-75' : images[1] ? 'group-hover:opacity-0' : 'group-hover:scale-105'}`}
                               />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center text-xs text-zinc-400">No Image</div>
@@ -2794,11 +2837,18 @@ export default function App() {
                               <img loading="lazy" decoding="async"
                                 src={images[1]}
                                 alt={`${product.name} - 2`}
-                                className="absolute inset-0 w-full h-full object-contain bg-zinc-100 opacity-0 group-hover:opacity-100 group-hover:scale-105 transition duration-500"
+                                className={`absolute inset-0 w-full h-full object-contain bg-zinc-100 opacity-0 transition duration-500 ${isSoldOut ? 'hidden' : 'group-hover:opacity-100 group-hover:scale-105'}`}
                               />
                             )}
-                            <span className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md bg-white/90 border border-zinc-200 text-[10px] font-display font-medium tracking-wide text-zinc-700 shadow-xs">
-                              {isSoldOut ? 'Habis' : product.category}
+                            {isSoldOut && (
+                              <div className="absolute inset-0 z-10 bg-zinc-950/25 backdrop-blur-[1.5px] flex items-center justify-center p-3">
+                                <span className="px-3.5 py-1.5 rounded-full bg-zinc-950/90 text-white border border-white/15 font-display text-[11px] sm:text-xs font-bold tracking-[0.22em] uppercase shadow-lg">
+                                  SOLD OUT
+                                </span>
+                              </div>
+                            )}
+                            <span className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 z-20 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md bg-white/90 border border-zinc-200 text-[10px] font-display font-medium tracking-wide text-zinc-700 shadow-xs">
+                              {product.category}
                             </span>
                             {!isSoldOut && origPrice && origPrice > product.price && (
                               <span className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 px-2 py-0.5 rounded-md bg-red-800 text-white text-[10px] font-bold uppercase">🎄 XMAS SALE</span>
@@ -2815,7 +2865,7 @@ export default function App() {
                               {product.name}
                             </h3>
                             <div className="flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2">
-                              <span className="font-display font-bold text-[15px] sm:text-base text-zinc-950">
+                              <span className={`font-display font-bold text-[15px] sm:text-base ${isSoldOut ? 'text-zinc-400' : 'text-zinc-950'}`}>
                                 {formatRupiah(product.price)}
                               </span>
                               {origPrice && origPrice > product.price && (

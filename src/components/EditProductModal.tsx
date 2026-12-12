@@ -352,14 +352,15 @@ export function EditProductModal({
         label: (product as any).category_label || product.category || 'Lainnya',
       };
 
+      const prevSoldOut = Boolean((product as any)?.no_size_stock?._sold_out);
       const finalNoSizeStock: Record<string, any> = hideSize
         ? finalColors.length > 0
           ? finalColors.reduce(
               (acc, col) => ({ ...acc, [col]: Math.max(0, Number(noSizeColorStocks[col] ?? 0)) }),
-              { _enabled: true } as Record<string, any>
+              { _enabled: true, _sold_out: prevSoldOut } as Record<string, any>
             )
-          : { _enabled: true, default: Math.max(0, Number(noSizeDefaultStock) || 0) }
-        : { _enabled: false };
+          : { _enabled: true, _sold_out: prevSoldOut, default: Math.max(0, Number(noSizeDefaultStock) || 0) }
+        : { _enabled: false, _sold_out: prevSoldOut };
 
       const { error } = await supabase
         .from('products')

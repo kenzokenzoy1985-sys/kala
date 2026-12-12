@@ -178,6 +178,9 @@ export type StockMap = Record<SizeKey, number>;
 export const isNoSizeProduct = (p: any): boolean =>
   Boolean(p?.no_size_stock && typeof p.no_size_stock === 'object' && p.no_size_stock._enabled === true);
 
+export const isManualSoldOut = (p: any): boolean =>
+  Boolean(p?.no_size_stock && typeof p.no_size_stock === 'object' && p.no_size_stock._sold_out === true);
+
 export const getNoSizeStockCount = (p: any, color?: string): number => {
   if (!isNoSizeProduct(p)) return 0;
   const map = p.no_size_stock || {};
@@ -186,13 +189,13 @@ export const getNoSizeStockCount = (p: any, color?: string): number => {
     if (color) {
       if (typeof map[color] === 'number') return Math.max(0, map[color]);
       const found = Object.entries(map).find(
-        ([k]) => k !== '_enabled' && k !== 'default' && k.trim().toLowerCase() === color.trim().toLowerCase()
+        ([k]) => k !== '_enabled' && k !== 'default' && k !== '_sold_out' && k.trim().toLowerCase() === color.trim().toLowerCase()
       );
       return found ? Math.max(0, Number(found[1]) || 0) : 0;
     }
     return cols.reduce((sum: number, c: string) => {
       const found = Object.entries(map).find(
-        ([k]) => k !== '_enabled' && k !== 'default' && k.trim().toLowerCase() === c.trim().toLowerCase()
+        ([k]) => k !== '_enabled' && k !== 'default' && k !== '_sold_out' && k.trim().toLowerCase() === c.trim().toLowerCase()
       );
       return sum + (found ? Math.max(0, Number(found[1]) || 0) : 0);
     }, 0);
@@ -303,7 +306,8 @@ export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, fo
     ? getNoSizeStockCount(product, selectedColor)
     : (currentColorStock[selectedSize] ?? 0);
   const visibleSizes = noSize ? [] : SIZES.filter((s) => isSizeVisible(currentColorStock, s));
-  const isTotalOut = noSize
+  const manualSoldOut = isManualSoldOut(product);
+  const isTotalOut = manualSoldOut || (noSize
     ? productColors.length > 0 && !selectedColor
       ? productColors.every((c) => getNoSizeStockCount(product, c) <= 0)
       : activeStock <= 0
@@ -313,7 +317,7 @@ export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, fo
         const vs = SIZES.filter((s) => isSizeVisible(cs, s));
         return vs.length === 0 || vs.every((s) => (cs[s] ?? 0) <= 0);
       })
-    : visibleSizes.length === 0 || visibleSizes.every((s) => (currentColorStock[s] ?? 0) <= 0);
+    : visibleSizes.length === 0 || visibleSizes.every((s) => (currentColorStock[s] ?? 0) <= 0));
   const safeQty = activeStock > 0 ? Math.min(Math.max(1, quantity), activeStock) : 1;
   const colors = product.colors || [];
 
@@ -396,7 +400,12 @@ export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, fo
         <div className="p-5 sm:p-6 flex flex-col justify-between space-y-5">
           <div className="space-y-4">
             <div>
-              <span className="inline-block text-[11px] font-medium uppercase tracking-wider text-zinc-600 bg-zinc-100 border border-zinc-200 px-2.5 py-0.5 rounded-full">{product.category}</span>
+              <div className="flex items-center gap-2">
+                <span className="inline-block text-[11px] font-medium uppercase tracking-wider text-zinc-600 bg-zinc-100 border border-zinc-200 px-2.5 py-0.5 rounded-full">{product.category}</span>
+                {isTotalOut && (
+                  <span className="inline-block text-[10px] font-bold uppercase tracking-[0.18em] text-white bg-zinc-950 px-2.5 py-0.5 rounded-full">SOLD OUT</span>
+                )}
+              </div>
               <h2 className="font-display text-xl sm:text-2xl font-bold text-zinc-950 mt-2 leading-snug">{product.name}</h2>
               <div className="flex items-baseline gap-2.5 mt-1.5">
                 <span className="font-display text-xl font-bold text-zinc-950">{formatRupiah(product.price)}</span>
@@ -494,10 +503,10 @@ export function ProductDetailModal({ product, onClose, onAddToCart, onBuyNow, fo
             <div className="pt-3 border-t border-zinc-100 grid grid-cols-2 gap-2.5">
             <button type="button" disabled={isTotalOut || activeStock <= 0} onClick={() => { onAddToCart(product, noSize ? ('' as SizeKey) : selectedSize, selectedColor || colors[0] || '', safeQty); onClose(); }} className="py-3 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-300 disabled:bg-zinc-50 disabled:text-zinc-300 text-zinc-900 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition cursor-pointer disabled:cursor-not-allowed">
               <ShoppingBag className="w-4 h-4" />
-              {isTotalOut ? 'Habis' : '+ Keranjang'}
+              {isTotalOut ? 'Sold Out' : '+ Keranjang'}
             </button>
             <button type="button" disabled={isTotalOut || activeStock <= 0} onClick={() => { (onBuyNow || onAddToCart)(product, noSize ? ('' as SizeKey) : selectedSize, selectedColor || colors[0] || '', safeQty); onClose(); }} className="py-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 disabled:bg-zinc-200 disabled:text-zinc-400 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition cursor-pointer disabled:cursor-not-allowed">
-              {isTotalOut ? 'Stok Habis' : 'Beli Sekarang'}
+              {isTotalOut ? 'Sold Out' : 'Beli Sekarang'}
             </button>
             <div ref={actionSectionRef} className="col-span-2 h-1 pointer-events-none" aria-hidden="true" />
           </div>
