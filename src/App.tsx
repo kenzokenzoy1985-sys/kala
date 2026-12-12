@@ -139,7 +139,7 @@ export default function App() {
       if (!(e.metaKey || e.ctrlKey) || !e.shiftKey) return;
       const k = e.key.toLowerCase();
 
-      // Cmd+Shift+P: cuma pindah ke halaman #admin (tetap terkunci login)
+      // 1. Cmd+Shift+P: cuma pindah ke page #admin doang (tetap terkunci di form login)
       if (k === "p") {
         e.preventDefault();
         if (window.location.hash !== "#admin") {
@@ -148,7 +148,7 @@ export default function App() {
         return;
       }
 
-      // Cmd+Shift+L: HANYA aktif kalau sudah di dalam halaman #admin
+      // 2. Cmd+Shift+L: HANYA jalan pas sudah di page #admin -> isi password + langsung masuk tanpa klik
       if (k === "l") {
         if (window.location.hash !== "#admin") return;
         e.preventDefault();
@@ -161,7 +161,7 @@ export default function App() {
         } catch {}
 
         if (!savedPass) {
-          const entered = window.prompt("Masukkan password Admin sekali (tersimpan lokal di browser ini untuk Cmd+Shift+L):");
+          const entered = window.prompt("Masukkan password Admin sekali (tersimpan di browser ini untuk Cmd+Shift+L):");
           if (!entered || !entered.trim()) return;
           savedPass = entered.trim();
           try {
@@ -176,7 +176,12 @@ export default function App() {
           const btn = Array.from(document.querySelectorAll("button")).find((b) =>
             (b.textContent || "").includes("Masuk Dashboard")
           );
-          if (btn) btn.click();
+          if (btn) {
+            btn.click();
+          } else {
+            const form = document.querySelector("form");
+            if (form) form.requestSubmit();
+          }
         }, 150);
       }
     };
