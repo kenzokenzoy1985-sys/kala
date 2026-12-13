@@ -460,14 +460,26 @@ export default function App() {
           p.no_size_stock && typeof p.no_size_stock === 'object'
             ? (p.no_size_stock as any)._flash_sale
             : null;
-        if (!fsData || !fsData.active || !(Number(fsData.price) > 0)) return null;
+        if (!fsData || !fsData.active) return null;
+        const explicitFakeOrig = Number(fsData.fake_original_price) || 0;
+        const explicitPct = Number(fsData.discount_pct) || 0;
+        const fakeOriginalPrice =
+          explicitFakeOrig > p.price
+            ? explicitFakeOrig
+            : explicitPct > 0 && explicitPct < 96
+            ? Math.max(p.price + 1000, Math.round(p.price / (1 - explicitPct / 100) / 1000) * 1000)
+            : Math.max(p.price + 1000, Math.round(p.price / 0.8 / 1000) * 1000);
         return {
           ...p,
-          flashPrice: Number(fsData.price),
+          flashPrice: p.price,
+          fakeOriginalPrice,
           flashEndsAt: typeof fsData.ends_at === 'string' ? fsData.ends_at : '',
         };
       })
-      .filter((x): x is Product & { flashPrice: number; flashEndsAt: string } => x !== null);
+      .filter(
+        (x): x is Product & { flashPrice: number; fakeOriginalPrice: number; flashEndsAt: string } =>
+          x !== null
+      );
   }, [products]);
 
   const activeFlashEndsAt = useMemo(() => {
@@ -828,6 +840,14 @@ export default function App() {
     return new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
   };
 
+  const calcFakeOriginalFromDiscount = (normalPrice: number, pctRaw: number) => {
+    const pct = Math.min(95, Math.max(0, pctRaw));
+    if (pct <= 0) return normalPrice;
+    const raw = normalPrice / (1 - pct / 100);
+    const rounded = Math.round(raw / 1000) * 1000;
+    return rounded > normalPrice ? rounded : normalPrice + 1000;
+  };
+
   const handleToggleFlashSaleItem = async (item: Product, enable: boolean) => {
     if (!supabase) return;
     const baseNss =
@@ -836,19 +856,26 @@ export default function App() {
         : {};
     const draftRaw = flashSaleDraftPrices[item.id];
     const parsedDraft = draftRaw !== undefined ? Number(draftRaw) : 0;
-    const existingPrice = Number((baseNss as any)._flash_sale?.price) || 0;
-    const promoPrice =
-      parsedDraft > 0
+    const existingFakeOrig = Number((baseNss as any)._flash_sale?.fake_original_price) || 0;
+    const defaultPct = Math.min(95, Math.max(1, Number(bulkFlashDiscount) || 20));
+    const fakeOriginalPrice =
+      parsedDraft > item.price
         ? parsedDraft
-        : existingPrice > 0
-        ? existingPrice
-        : Math.max(1000, Math.round(item.price * 0.8));
+        : existingFakeOrig > item.price
+        ? existingFakeOrig
+        : calcFakeOriginalFromDiscount(item.price, defaultPct);
+    const discountPct =
+      fakeOriginalPrice > item.price
+        ? Math.round(((fakeOriginalPrice - item.price) / fakeOriginalPrice) * 100)
+        : 0;
 
     const nextNss = {
       ...baseNss,
       _flash_sale: {
         active: enable,
-        price: promoPrice,
+        price: item.price,
+        fake_original_price: fakeOriginalPrice,
+        discount_pct: discountPct,
         ends_at: getResolvedFlashEndIso(),
       },
     };
@@ -867,10 +894,8 @@ export default function App() {
         prev.map((p) => (p.id === item.id ? { ...p, no_size_stock: nextNss } : p))
       );
       if (enable) {
-        setFlashSaleDraftPrices((prev) => ({ ...prev, [item.id]: String(promoPrice) }));
-        const syncedPct =
-          item.price > promoPrice ? Math.round(((item.price - promoPrice) / item.price) * 100) : 0;
-        setFlashSaleDraftDiscounts((prev) => ({ ...prev, [item.id]: String(syncedPct) }));
+        setFlashSaleDraftPrices((prev) => ({ ...prev, [item.id]: String(fakeOriginalPrice) }));
+        setFlashSaleDraftDiscounts((prev) => ({ ...prev, [item.id]: String(discountPct) }));
       }
     }
   };
@@ -878,11 +903,12 @@ export default function App() {
   const handleSaveFlashSalePrice = async (item: Product) => {
     if (!supabase) return;
     const rawVal = flashSaleDraftPrices[item.id];
-    const promoPrice = Number(rawVal);
-    if (!promoPrice || promoPrice <= 0) {
-      alert('Masukkan harga promo Flash Sale yang valid.');
+    const fakeOriginalPrice = Number(rawVal);
+    if (!fakeOriginalPrice || fakeOriginalPrice <= item.price) {
+      alert('Harga coret harus lebih besar dari harga jual (' + formatRupiah(item.price) + ').');
       return;
     }
+    const discountPct = Math.round(((fakeOriginalPrice - item.price) / fakeOriginalPrice) * 100);
     const baseNss =
       item.no_size_stock && typeof item.no_size_stock === 'object'
         ? { ...item.no_size_stock }
@@ -891,7 +917,9 @@ export default function App() {
       ...baseNss,
       _flash_sale: {
         active: true,
-        price: promoPrice,
+        price: item.price,
+        fake_original_price: fakeOriginalPrice,
+        discount_pct: discountPct,
         ends_at: getResolvedFlashEndIso(),
       },
     };
@@ -904,7 +932,7 @@ export default function App() {
     setSavingFlashSaleId(null);
 
     if (error) {
-      alert('Gagal menyimpan harga promo: ' + error.message);
+      alert('Gagal menyimpan diskon tampilan: ' + error.message);
     } else {
       setProducts((prev) =>
         prev.map((p) => (p.id === item.id ? { ...p, no_size_stock: nextNss } : p))
@@ -933,11 +961,17 @@ export default function App() {
           item.no_size_stock && typeof item.no_size_stock === 'object'
             ? { ...item.no_size_stock }
             : {};
+        const pct =
+          item.fakeOriginalPrice > item.price
+            ? Math.round(((item.fakeOriginalPrice - item.price) / item.fakeOriginalPrice) * 100)
+            : 0;
         const nextNss = {
           ...baseNss,
           _flash_sale: {
             active: true,
-            price: item.flashPrice,
+            price: item.price,
+            fake_original_price: item.fakeOriginalPrice,
+            discount_pct: pct,
             ends_at: endIso,
           },
         };
@@ -962,33 +996,27 @@ export default function App() {
     }
   };
 
-  const calcPromoFromDiscount = (normalPrice: number, pctRaw: number) => {
-    const pct = Math.min(99, Math.max(0, pctRaw));
-    if (pct <= 0) return normalPrice;
-    return Math.max(1000, Math.round((normalPrice * (100 - pct)) / 100));
-  };
-
   const handleApplyBulkFlashDiscount = async () => {
-    const pct = Math.min(99, Math.max(1, Number(bulkFlashDiscount) || 0));
+    const pct = Math.min(95, Math.max(1, Number(bulkFlashDiscount) || 0));
     if (!pct) {
-      alert('Masukkan persentase diskon 1% - 99%.');
+      alert('Masukkan persentase diskon 1% - 95%.');
       return;
     }
-    const nextPrices: Record<string, string> = {};
+    const nextFakePrices: Record<string, string> = {};
     const nextDiscounts: Record<string, string> = {};
     products.forEach((p) => {
       nextDiscounts[p.id] = String(pct);
-      nextPrices[p.id] = String(calcPromoFromDiscount(p.price, pct));
+      nextFakePrices[p.id] = String(calcFakeOriginalFromDiscount(p.price, pct));
     });
     setFlashSaleDraftDiscounts((prev) => ({ ...prev, ...nextDiscounts }));
-    setFlashSaleDraftPrices((prev) => ({ ...prev, ...nextPrices }));
+    setFlashSaleDraftPrices((prev) => ({ ...prev, ...nextFakePrices }));
 
     if (!supabase || flashSaleItems.length === 0) return;
     setSavingBulkDiscount(true);
     const endIso = getResolvedFlashEndIso();
     const updates = await Promise.all(
       flashSaleItems.map(async (item) => {
-        const promoPrice = calcPromoFromDiscount(item.price, pct);
+        const fakeOriginalPrice = calcFakeOriginalFromDiscount(item.price, pct);
         const baseNss =
           item.no_size_stock && typeof item.no_size_stock === 'object'
             ? { ...item.no_size_stock }
@@ -997,7 +1025,9 @@ export default function App() {
           ...baseNss,
           _flash_sale: {
             active: true,
-            price: promoPrice,
+            price: item.price,
+            fake_original_price: fakeOriginalPrice,
+            discount_pct: pct,
             ends_at: endIso,
           },
         };
@@ -2611,7 +2641,7 @@ export default function App() {
                     </span>
                   </div>
                   <p className="text-xs text-neutral-500 mt-0.5">
-                    Barang yang aktif otomatis pindah ke strip Crimson Velvet (tidak tampil dobel di katalog normal).
+                    Harga jual tetap harga asli (tidak turun) — diskon % & harga coret tampil sebagai tulisan promo.
                   </p>
                 </div>
 
@@ -2621,7 +2651,7 @@ export default function App() {
                   <input
                     type="number"
                     min={1}
-                    max={99}
+                    max={95}
                     value={bulkFlashDiscount}
                     onChange={(e) => setBulkFlashDiscount(e.target.value)}
                     className="w-12 h-7 px-1.5 rounded-lg border border-neutral-300 bg-white text-xs font-bold text-center text-neutral-900 focus:outline-none focus:border-red-700"
@@ -2733,18 +2763,20 @@ export default function App() {
                       item.no_size_stock && typeof item.no_size_stock === 'object'
                         ? (item.no_size_stock as any)._flash_sale
                         : null;
-                    const isChecked = Boolean(fsMeta?.active && Number(fsMeta?.price) > 0);
-                    const defaultPromo = fsMeta?.price
-                      ? Number(fsMeta.price)
-                      : calcPromoFromDiscount(item.price, Number(bulkFlashDiscount) || 20);
-                    const currentInputVal =
+                    const isChecked = Boolean(fsMeta?.active);
+                    const storedFake = Number(fsMeta?.fake_original_price) || 0;
+                    const defaultFakeOrig =
+                      storedFake > item.price
+                        ? storedFake
+                        : calcFakeOriginalFromDiscount(item.price, Number(bulkFlashDiscount) || 20);
+                    const currentFakeInputVal =
                       flashSaleDraftPrices[item.id] !== undefined
                         ? flashSaleDraftPrices[item.id]
-                        : String(defaultPromo);
-                    const numericDraft = Number(currentInputVal) || 0;
+                        : String(defaultFakeOrig);
+                    const numericFakeOrig = Number(currentFakeInputVal) || 0;
                     const derivedPct =
-                      item.price > numericDraft && numericDraft > 0
-                        ? Math.round(((item.price - numericDraft) / item.price) * 100)
+                      numericFakeOrig > item.price
+                        ? Math.round(((numericFakeOrig - item.price) / numericFakeOrig) * 100)
                         : 0;
                     const currentPctVal =
                       flashSaleDraftDiscounts[item.id] !== undefined
@@ -2752,10 +2784,13 @@ export default function App() {
                         : String(derivedPct);
 
                     const applyDiscountPct = (rawPctStr: string) => {
-                      const pctNum = Math.min(99, Math.max(0, Number(rawPctStr) || 0));
-                      const nextPromo = calcPromoFromDiscount(item.price, pctNum);
+                      const pctNum = Math.min(95, Math.max(0, Number(rawPctStr) || 0));
+                      const nextFakeOrig = calcFakeOriginalFromDiscount(item.price, pctNum);
                       setFlashSaleDraftDiscounts((prev) => ({ ...prev, [item.id]: rawPctStr }));
-                      setFlashSaleDraftPrices((prev) => ({ ...prev, [item.id]: String(nextPromo) }));
+                      setFlashSaleDraftPrices((prev) => ({
+                        ...prev,
+                        [item.id]: String(nextFakeOrig),
+                      }));
                     };
 
                     return (
@@ -2783,9 +2818,12 @@ export default function App() {
                               {item.name}
                             </p>
                             <p className="text-[11px] text-neutral-500">
-                              Normal: {formatRupiah(item.price)}
-                              {derivedPct > 0 && (
-                                <span className="ml-1.5 text-red-700 font-bold">(-{derivedPct}%)</span>
+                              Jual: <span className="font-semibold text-neutral-700">{formatRupiah(item.price)}</span>
+                              {numericFakeOrig > item.price && (
+                                <span className="ml-1.5 text-neutral-400">
+                                  · Coret: <span className="line-through">{formatRupiah(numericFakeOrig)}</span>{' '}
+                                  <span className="text-red-700 font-bold">(-{derivedPct}%)</span>
+                                </span>
                               )}
                             </p>
                           </div>
@@ -2814,29 +2852,32 @@ export default function App() {
                           <div className="flex items-center border border-neutral-300 rounded-lg bg-white overflow-hidden h-8">
                             <input
                               type="number"
-                              min={0}
-                              max={99}
+                              min={1}
+                              max={95}
                               value={currentPctVal}
                               onChange={(e) => applyDiscountPct(e.target.value)}
                               className="w-11 h-full px-1.5 text-xs font-bold text-center text-red-800 focus:outline-none"
-                              title="Persentase diskon"
+                              title="Persentase diskon tampilan"
                             />
                             <span className="pr-1.5 text-[11px] font-bold text-neutral-500">%</span>
                           </div>
 
-                          {/* Input Harga Promo Rp */}
-                          <div className="flex items-center border border-neutral-300 rounded-lg bg-white overflow-hidden h-8">
-                            <span className="pl-2 text-[11px] text-neutral-500 font-medium">Rp</span>
+                          {/* Input Harga Coret Rp */}
+                          <div
+                            className="flex items-center border border-neutral-300 rounded-lg bg-white overflow-hidden h-8"
+                            title="Harga coret tampilan (sebelum diskon)"
+                          >
+                            <span className="pl-2 text-[10px] text-neutral-400 font-medium">Coret</span>
                             <input
                               type="number"
                               min={0}
-                              value={currentInputVal}
+                              value={currentFakeInputVal}
                               onChange={(e) => {
                                 const val = e.target.value;
                                 const num = Number(val) || 0;
                                 const pct =
-                                  item.price > num && num > 0
-                                    ? Math.round(((item.price - num) / item.price) * 100)
+                                  num > item.price
+                                    ? Math.round(((num - item.price) / num) * 100)
                                     : 0;
                                 setFlashSaleDraftPrices((prev) => ({ ...prev, [item.id]: val }));
                                 setFlashSaleDraftDiscounts((prev) => ({
@@ -2844,8 +2885,8 @@ export default function App() {
                                   [item.id]: String(pct),
                                 }));
                               }}
-                              placeholder="Harga promo"
-                              className="w-24 h-full px-1.5 text-xs font-bold text-neutral-900 focus:outline-none"
+                              placeholder="Harga coret"
+                              className="w-24 h-full px-1.5 text-xs font-bold text-neutral-600 line-through focus:no-underline focus:text-neutral-900 focus:outline-none"
                             />
                           </div>
 
@@ -3548,8 +3589,8 @@ export default function App() {
             >
               {flashSaleItems.map((item) => {
                 const discountPct =
-                  item.price > item.flashPrice
-                    ? Math.round(((item.price - item.flashPrice) / item.price) * 100)
+                  item.fakeOriginalPrice > item.price
+                    ? Math.round(((item.fakeOriginalPrice - item.price) / item.fakeOriginalPrice) * 100)
                     : 0;
                 return (
                   <div
@@ -3557,8 +3598,11 @@ export default function App() {
                     onClick={() =>
                       setSelectedProductModal({
                         ...item,
-                        price: item.flashPrice,
-                        originalPrice: item.price > item.flashPrice ? item.price : item.originalPrice,
+                        price: item.price,
+                        originalPrice:
+                          item.fakeOriginalPrice > item.price
+                            ? item.fakeOriginalPrice
+                            : item.originalPrice,
                         tag: '⚡ XMAS FLASH',
                       })
                     }
@@ -3581,13 +3625,13 @@ export default function App() {
                       <p className="text-[11px] font-semibold text-zinc-800 truncate leading-tight">
                         {item.name}
                       </p>
-                      {item.price > item.flashPrice && (
+                      {item.fakeOriginalPrice > item.price && (
                         <p className="text-[10px] text-zinc-400 line-through mt-0.5 leading-tight">
-                          {formatRupiah(item.price)}
+                          {formatRupiah(item.fakeOriginalPrice)}
                         </p>
                       )}
                       <p className="text-xs font-extrabold text-[#881B24] mt-0.5 leading-tight">
-                        {formatRupiah(item.flashPrice)}
+                        {formatRupiah(item.price)}
                       </p>
                     </div>
                   </div>
