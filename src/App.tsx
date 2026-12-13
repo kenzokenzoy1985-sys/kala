@@ -1150,12 +1150,43 @@ export default function App() {
     });
   }, [products, selectedCategory, searchQuery]);
 
-  const filteredProducts = useMemo(() => {
-    if (flashSaleItems.length === 0 || flashCountdown.expired) {
-      return baseFilteredProducts;
+  const isItemSoldOutForSort = (product: Product): boolean => {
+    if (isManualSoldOut(product)) return true;
+    const colors = Array.isArray(product.colors) ? product.colors.filter(Boolean) : [];
+    if (isNoSizeProduct(product)) {
+      if (colors.length > 0) {
+        return colors.every(
+          (c) => isColorManualSoldOut(product, c) || getNoSizeStockCount(product, c) <= 0
+        );
+      }
+      return getNoSizeStockCount(product) <= 0;
     }
-    const activeFlashIds = new Set(flashSaleItems.map((item) => item.id));
-    return baseFilteredProducts.filter((p) => !activeFlashIds.has(p.id));
+    if (colors.length > 0) {
+      return colors.every((c) => {
+        if (isColorManualSoldOut(product, c)) return true;
+        const cs = getStockForColor(product.stock, c);
+        const vis = SIZES.filter((sz) => isSizeVisible(cs, sz));
+        const total = vis.reduce((sum, sz) => sum + Math.max(0, Number(cs[sz]) || 0), 0);
+        return total <= 0;
+      });
+    }
+    const cs = getStockForColor(product.stock);
+    const vis = SIZES.filter((sz) => isSizeVisible(cs, sz));
+    const total = vis.reduce((sum, sz) => sum + Math.max(0, Number(cs[sz]) || 0), 0);
+    return total <= 0;
+  };
+
+  const filteredProducts = useMemo(() => {
+    const list =
+      flashSaleItems.length === 0 || flashCountdown.expired
+        ? baseFilteredProducts
+        : (() => {
+            const activeFlashIds = new Set(flashSaleItems.map((item) => item.id));
+            return baseFilteredProducts.filter((p) => !activeFlashIds.has(p.id));
+          })();
+    return [...list].sort(
+      (a, b) => Number(isItemSoldOutForSort(a)) - Number(isItemSoldOutForSort(b))
+    );
   }, [baseFilteredProducts, flashSaleItems, flashCountdown.expired]);
 
   const getActiveSizeForProduct = (product: Product): SizeKey => {
