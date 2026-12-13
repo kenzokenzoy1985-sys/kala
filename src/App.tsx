@@ -438,6 +438,45 @@ export default function App() {
   const [autoSavedStockId, setAutoSavedStockId] = useState<string | null>(null);
   const [adminSearchQuery, setAdminSearchQuery] = useState('');
   const [flashSaleSearchQuery, setFlashSaleSearchQuery] = useState('');
+  const [storePauseDraftMsg, setStorePauseDraftMsg] = useState('');
+  const [savingStorePause, setSavingStorePause] = useState(false);
+  const [adminBypassPause, setAdminBypassPause] = useState<boolean>(
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1'
+  );
+
+  const storePauseState = useMemo(() => {
+    for (const p of products) {
+      const cfg =
+        p.no_size_stock && typeof p.no_size_stock === 'object'
+          ? (p.no_size_stock as any)._store_paused
+          : null;
+      if (cfg && cfg.paused) {
+        return {
+          paused: true,
+          message:
+            typeof cfg.message === 'string' && cfg.message.trim()
+              ? cfg.message.trim()
+              : 'Toko sedang update katalog & stok sebentar. Silakan kembali beberapa saat lagi!',
+        };
+      }
+    }
+    const existingMsgProduct = products.find(
+      (p) =>
+        p.no_size_stock &&
+        typeof p.no_size_stock === 'object' &&
+        typeof (p.no_size_stock as any)._store_paused?.message === 'string'
+    );
+    const savedMsg = existingMsgProduct
+      ? (existingMsgProduct.no_size_stock as any)._store_paused.message
+      : 'Toko sedang update katalog & stok sebentar. Silakan kembali beberapa saat lagi!';
+    return { paused: false, message: savedMsg };
+  }, [products]);
+
+  useEffect(() => {
+    if (storePauseState.message && !storePauseDraftMsg) {
+      setStorePauseDraftMsg(storePauseState.message);
+    }
+  }, [storePauseState.message]);
   const [flashSaleEndsAtInput, setFlashSaleEndsAtInput] = useState('');
   const [flashSaleDraftPrices, setFlashSaleDraftPrices] = useState<Record<string, string>>({});
   const [flashSaleDraftDiscounts, setFlashSaleDraftDiscounts] = useState<Record<string, string>>({});
@@ -993,6 +1032,91 @@ export default function App() {
           return found ? { ...p, no_size_stock: found.nextNss } : p;
         })
       );
+    }
+  };
+
+  const handleToggleStorePause = async (nextPaused: boolean) => {
+    if (!supabase) return;
+    if (products.length === 0) {
+      alert('Minimal harus ada 1 produk di database untuk menyimpan status website.');
+      return;
+    }
+    const finalMsg =
+      storePauseDraftMsg.trim() ||
+      'Toko sedang update katalog & stok sebentar. Silakan kembali beberapa saat lagi!';
+
+    setSavingStorePause(true);
+    if (nextPaused) {
+      const target =
+        products.find(
+          (p) =>
+            p.no_size_stock &&
+            typeof p.no_size_stock === 'object' &&
+            (p.no_size_stock as any)._store_paused
+        ) || products[0];
+      const baseNss =
+        target.no_size_stock && typeof target.no_size_stock === 'object'
+          ? { ...target.no_size_stock }
+          : {};
+      const nextNss = {
+        ...baseNss,
+        _store_paused: {
+          paused: true,
+          message: finalMsg,
+        },
+      };
+      const { error } = await supabase
+        .from('products')
+        .update({ no_size_stock: nextNss })
+        .eq('id', target.id);
+      setSavingStorePause(false);
+      if (error) {
+        alert('Gagal pause website: ' + error.message);
+      } else {
+        setProducts((prev) =>
+          prev.map((p) => (p.id === target.id ? { ...p, no_size_stock: nextNss } : p))
+        );
+      }
+    } else {
+      const flagged = products.filter(
+        (p) =>
+          p.no_size_stock &&
+          typeof p.no_size_stock === 'object' &&
+          (p.no_size_stock as any)._store_paused
+      );
+      const targets = flagged.length > 0 ? flagged : [products[0]];
+      const updates = await Promise.all(
+        targets.map(async (target) => {
+          const baseNss =
+            target.no_size_stock && typeof target.no_size_stock === 'object'
+              ? { ...target.no_size_stock }
+              : {};
+          const nextNss = {
+            ...baseNss,
+            _store_paused: {
+              paused: false,
+              message: finalMsg,
+            },
+          };
+          const { error } = await supabase
+            .from('products')
+            .update({ no_size_stock: nextNss })
+            .eq('id', target.id);
+          return { id: target.id, nextNss, error };
+        })
+      );
+      setSavingStorePause(false);
+      const failed = updates.find((u) => u.error);
+      if (failed?.error) {
+        alert('Gagal mengaktifkan website: ' + failed.error.message);
+      } else {
+        setProducts((prev) =>
+          prev.map((p) => {
+            const found = updates.find((u) => u.id === p.id);
+            return found ? { ...p, no_size_stock: found.nextNss } : p;
+          })
+        );
+      }
     }
   };
 
@@ -2659,6 +2783,94 @@ export default function App() {
             </form>
           </section>
 
+            {/* Kontrol Status & Pause Website */}
+            <section
+              className={`rounded-2xl p-5 sm:p-6 shadow-sm border transition ${
+                storePauseState.paused
+                  ? 'bg-amber-50/80 border-amber-300'
+                  : 'bg-white border-neutral-200'
+              }`}
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-bold text-base text-neutral-900">
+                      Status Website (Maintenance Mode)
+                    </h2>
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
+                        storePauseState.paused
+                          ? 'bg-amber-200 text-amber-950'
+                          : 'bg-emerald-100 text-emerald-800'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          storePauseState.paused ? 'bg-amber-600 animate-pulse' : 'bg-emerald-600'
+                        }`}
+                      />
+                      {storePauseState.paused ? 'DI-PAUSE' : 'AKTIF (LIVE)'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-neutral-600 mt-1">
+                    {storePauseState.paused
+                      ? 'Customer saat ini melihat layar Maintenance dan tidak bisa melihat katalog atau checkout.'
+                      : 'Website sedang live. Aktifkan Pause kalau mau edit-edit katalog tanpa dilihat customer.'}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {storePauseState.paused && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdminBypassPause(true);
+                        window.history.replaceState(null, '', '/?preview=1');
+                        setIsAdminRoute(false);
+                      }}
+                      className="h-9 px-3.5 rounded-xl bg-white hover:bg-neutral-100 border border-neutral-300 text-neutral-900 text-xs font-semibold transition cursor-pointer"
+                    >
+                      👁️ Preview Toko (Admin)
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={savingStorePause}
+                    onClick={() => handleToggleStorePause(!storePauseState.paused)}
+                    className={`h-9 px-4 rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50 ${
+                      storePauseState.paused
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
+                        : 'bg-amber-500 hover:bg-amber-600 text-zinc-950 shadow-sm'
+                    }`}
+                  >
+                    {savingStorePause
+                      ? 'Memproses...'
+                      : storePauseState.paused
+                      ? '▶️ Aktifkan Kembali Website'
+                      : '⏸️ Pause Website'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-3.5 pt-3.5 border-t border-neutral-200/80 flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={storePauseDraftMsg}
+                  onChange={(e) => setStorePauseDraftMsg(e.target.value)}
+                  placeholder="Pesan yang tampil ke customer saat website di-pause..."
+                  className="flex-1 h-9 px-3 rounded-xl border border-neutral-300 bg-white text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-neutral-900"
+                />
+                <button
+                  type="button"
+                  disabled={savingStorePause}
+                  onClick={() => handleToggleStorePause(storePauseState.paused)}
+                  className="h-9 px-3.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-white text-xs font-semibold transition cursor-pointer shrink-0"
+                >
+                  Simpan Pesan
+                </button>
+              </div>
+            </section>
+
             {/* Kelola Xmas Flash Sale */}
             <section className="bg-white border border-red-200 rounded-2xl p-5 sm:p-6 shadow-sm">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-neutral-200">
@@ -3279,6 +3491,85 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-white text-zinc-950 antialiased selection:bg-zinc-950 selection:text-white flex flex-col relative">
+      {/* Loading Guard sebelum cek status Pause */}
+      {!isAdminRoute && isLoadingProducts && (
+        <div className="fixed inset-0 z-[9998] bg-white flex flex-col items-center justify-center gap-3">
+          <div className="flex items-center gap-2 text-sm font-black tracking-tight text-zinc-950">
+            <span className="w-2 h-2 rounded-full bg-zinc-950" />
+            WS.STORE
+          </div>
+          <div className="w-5 h-5 rounded-full border-2 border-zinc-200 border-t-zinc-900 animate-spin" />
+        </div>
+      )}
+
+      {/* Layar Maintenance untuk Customer saat Website Di-Pause */}
+      {!isAdminRoute && !isLoadingProducts && storePauseState.paused && !adminBypassPause && (
+        <div className="fixed inset-0 z-[9999] bg-white text-zinc-950 flex flex-col items-center justify-center px-6 text-center">
+          <div className="max-w-md w-full">
+            <div className="inline-flex items-center gap-2 text-base font-black tracking-tight text-zinc-950 mb-6">
+              <span className="w-2 h-2 rounded-full bg-zinc-950" />
+              WS.STORE
+            </div>
+
+            <div className="bg-zinc-50 border border-zinc-200 rounded-3xl p-7 sm:p-8 shadow-sm">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 border border-amber-200 text-amber-900 text-[11px] font-extrabold tracking-wide mb-4">
+                ⏸️ SEDANG MAINTENANCE
+              </span>
+              <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-950">
+                Toko Sedang Di-Pause Sebentar
+              </h1>
+              <p className="text-sm text-zinc-600 mt-3 leading-relaxed">
+                {storePauseState.message}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                window.location.hash = '#admin';
+                setIsAdminRoute(true);
+              }}
+              className="mt-6 text-[11px] text-zinc-400 hover:text-zinc-700 transition cursor-pointer"
+            >
+              Akses Admin
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Bar Khusus Admin saat Preview Toko dalam Mode Pause */}
+      {!isAdminRoute && storePauseState.paused && adminBypassPause && (
+        <div className="sticky top-0 z-[9999] bg-amber-400 text-zinc-950 px-4 py-2 text-xs font-bold flex flex-wrap items-center justify-between gap-2 shadow-sm">
+          <span>
+            ⏸️ MODE PREVIEW ADMIN — Website sedang di-pause (customer hanya melihat layar Maintenance)
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                window.history.replaceState(null, '', '/#admin');
+                setIsAdminRoute(true);
+              }}
+              className="px-2.5 py-1 rounded-lg bg-zinc-950 text-white text-[11px] font-semibold hover:bg-zinc-800 transition cursor-pointer"
+            >
+              Kembali ke Admin
+            </button>
+            <button
+              type="button"
+              disabled={savingStorePause}
+              onClick={() => {
+                setAdminBypassPause(false);
+                window.history.replaceState(null, '', '/');
+                handleToggleStorePause(false);
+              }}
+              className="px-2.5 py-1 rounded-lg bg-white text-zinc-950 border border-zinc-300 text-[11px] font-bold hover:bg-zinc-100 transition cursor-pointer"
+            >
+              ▶️ Aktifkan Website
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* FIXED SOFT MESH + MARQUEE BACKGROUND (z-0, 200% Intensity) */}
       <div aria-hidden="true" className="fixed inset-0 z-0 overflow-hidden pointer-events-none select-none bg-white">
         <div className="absolute inset-0">
