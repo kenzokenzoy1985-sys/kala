@@ -360,7 +360,7 @@ export default function App() {
   const [orderSuccess, setOrderSuccess] = useState<{ id: string; total: number } | null>(null);
   const [copiedNominal, setCopiedNominal] = useState<boolean>(false);
   const [isOrdersOpen, setIsOrdersOpen] = useState<boolean>(false);
-  const [adminTab, setAdminTab] = useState<'products' | 'orders' | 'revenue'>('products');
+  const [adminTab, setAdminTab] = useState<'products' | 'orders' | 'revenue' | 'store_settings'>('products');
   const [pendingOrdersCount, setPendingOrdersCount] = useState<number>(0);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [myOrderCodes, setMyOrderCodes] = useState<string[]>(() => {
@@ -2070,6 +2070,18 @@ export default function App() {
                 <span className="inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-bold ${(adminTab as string) === 'revenue' ? 'bg-white text-zinc-950' : 'bg-zinc-950 text-white'}">Rp</span>
                 <span>Pemasukan</span>
               </button>
+                <button
+                  type="button"
+                  onClick={() => setAdminTab('store_settings')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${(adminTab as string) === 'store_settings' ? 'bg-zinc-950 text-white border-zinc-950' : 'bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200'}`}
+                >
+                  <span>⚙️ Toko & Flash Sale</span>
+                  {storePauseState.paused && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-zinc-950 text-[9px] font-extrabold leading-none">
+                      PAUSED
+                    </span>
+                  )}
+                </button>
             <button
                 onClick={() => {
                   window.location.hash = '';
@@ -2181,6 +2193,444 @@ export default function App() {
       );
     }
 
+    if (adminTab === 'store_settings') {
+
+      return (
+        <div className="min-h-screen bg-[#fafafa] text-zinc-950">
+          <header className="bg-white border-b border-neutral-200 sticky top-0 z-20">
+          <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="font-black tracking-tight text-lg">
+                {STORE_NAME_FIRST}
+                <span className="text-neutral-400">.</span>
+                {STORE_NAME_SECOND}
+              </span>
+              <span className="text-[10px] font-bold px-2 py-0.5 bg-black text-white rounded-full">
+                ADMIN
+              </span>
+            </div>
+        <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setAdminTab('products')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${(adminTab as string) === 'products' ? 'bg-zinc-950 text-white border-zinc-950' : 'bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200'}`}
+              >
+                Kelola Produk
+              </button>
+              <button type="button" onClick={() => setAdminTab('orders')} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${(adminTab as string) === 'orders' ? 'bg-zinc-950 text-white border-zinc-950' : 'bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200'}`}>
+              <Package className="w-3.5 h-3.5" /> Pesanan Masuk {pendingOrdersCount > 0 && <span className="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-black text-[10px] font-bold inline-flex items-center justify-center">{pendingOrdersCount}</span>}
+            </button>
+              <button
+                type="button"
+                onClick={() => setAdminTab('revenue')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${(adminTab as string) === 'revenue' ? 'bg-zinc-950 text-white border-zinc-950' : 'bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200'}`}
+              >
+                <span className="inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-bold ${(adminTab as string) === 'revenue' ? 'bg-white text-zinc-950' : 'bg-zinc-950 text-white'}">Rp</span>
+                <span>Pemasukan</span>
+              </button>
+                <button
+                  type="button"
+                  onClick={() => setAdminTab('store_settings')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${(adminTab as string) === 'store_settings' ? 'bg-zinc-950 text-white border-zinc-950' : 'bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200'}`}
+                >
+                  <span>⚙️ Toko & Flash Sale</span>
+                  {storePauseState.paused && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-zinc-950 text-[9px] font-extrabold leading-none">
+                      PAUSED
+                    </span>
+                  )}
+                </button>
+            <button
+                onClick={() => {
+                  window.location.hash = '';
+                  setIsAdminRoute(false);
+                }}
+                className="text-xs font-medium px-3 py-1.5 border border-neutral-300 rounded-lg hover:bg-neutral-100"
+              >
+                Lihat Toko
+              </button>
+              <button
+                onClick={() => setIsAdminLoggedIn(false)}
+                className="p-2 text-neutral-500 hover:text-red-600"
+                title="Keluar"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </header>
+
+          <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+            {/* Kontrol Status & Pause Website */}
+            <section
+              className={`rounded-2xl p-5 sm:p-6 shadow-sm border transition ${
+                storePauseState.paused
+                  ? 'bg-amber-50/80 border-amber-300'
+                  : 'bg-white border-neutral-200'
+              }`}
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-bold text-base text-neutral-900">
+                      Status Website (Maintenance Mode)
+                    </h2>
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
+                        storePauseState.paused
+                          ? 'bg-amber-200 text-amber-950'
+                          : 'bg-emerald-100 text-emerald-800'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          storePauseState.paused ? 'bg-amber-600 animate-pulse' : 'bg-emerald-600'
+                        }`}
+                      />
+                      {storePauseState.paused ? 'DI-PAUSE' : 'AKTIF (LIVE)'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-neutral-600 mt-1">
+                    {storePauseState.paused
+                      ? 'Customer saat ini melihat layar Maintenance dan tidak bisa melihat katalog atau checkout.'
+                      : 'Website sedang live. Aktifkan Pause kalau mau edit-edit katalog tanpa dilihat customer.'}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {storePauseState.paused && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdminBypassPause(true);
+                        window.history.replaceState(null, '', '/?preview=1');
+                        setIsAdminRoute(false);
+                      }}
+                      className="h-9 px-3.5 rounded-xl bg-white hover:bg-neutral-100 border border-neutral-300 text-neutral-900 text-xs font-semibold transition cursor-pointer"
+                    >
+                      👁️ Preview Toko (Admin)
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={savingStorePause}
+                    onClick={() => handleToggleStorePause(!storePauseState.paused)}
+                    className={`h-9 px-4 rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50 ${
+                      storePauseState.paused
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
+                        : 'bg-amber-500 hover:bg-amber-600 text-zinc-950 shadow-sm'
+                    }`}
+                  >
+                    {savingStorePause
+                      ? 'Memproses...'
+                      : storePauseState.paused
+                      ? '▶️ Aktifkan Kembali Website'
+                      : '⏸️ Pause Website'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-3.5 pt-3.5 border-t border-neutral-200/80 flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={storePauseDraftMsg}
+                  onChange={(e) => setStorePauseDraftMsg(e.target.value)}
+                  placeholder="Pesan yang tampil ke customer saat website di-pause..."
+                  className="flex-1 h-9 px-3 rounded-xl border border-neutral-300 bg-white text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-neutral-900"
+                />
+                <button
+                  type="button"
+                  disabled={savingStorePause}
+                  onClick={() => handleToggleStorePause(storePauseState.paused)}
+                  className="h-9 px-3.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-white text-xs font-semibold transition cursor-pointer shrink-0"
+                >
+                  Simpan Pesan
+                </button>
+              </div>
+            </section>
+
+            {/* Kelola Xmas Flash Sale */}
+            <section className="bg-white border border-red-200 rounded-2xl p-5 sm:p-6 shadow-sm">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-neutral-200">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-bold text-base text-neutral-900">
+                      🎄 Kelola Xmas Flash Sale
+                    </h2>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-800">
+                      {flashSaleItems.length} Aktif
+                    </span>
+                  </div>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    Harga jual tetap harga asli (tidak turun) — diskon % & harga coret tampil sebagai tulisan promo.
+                  </p>
+                </div>
+
+                {/* Diskon Massal % */}
+                <div className="flex items-center gap-1.5 bg-neutral-50 border border-neutral-200 rounded-xl px-2.5 py-1.5 self-start sm:self-auto">
+                  <span className="text-[11px] font-semibold text-neutral-600">Diskon Massal:</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={95}
+                    value={bulkFlashDiscount}
+                    onChange={(e) => setBulkFlashDiscount(e.target.value)}
+                    className="w-12 h-7 px-1.5 rounded-lg border border-neutral-300 bg-white text-xs font-bold text-center text-neutral-900 focus:outline-none focus:border-red-700"
+                  />
+                  <span className="text-xs font-bold text-neutral-600">%</span>
+                  <button
+                    type="button"
+                    disabled={savingBulkDiscount}
+                    onClick={handleApplyBulkFlashDiscount}
+                    className="h-7 px-2.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-white text-[11px] font-semibold transition cursor-pointer"
+                  >
+                    {savingBulkDiscount ? '...' : 'Terapkan'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Atur Waktu Berakhir Countdown */}
+              <div className="bg-red-50/60 border border-red-200/80 rounded-xl p-3.5 mb-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div>
+                    <p className="text-xs font-bold text-red-950">Batas Waktu Countdown</p>
+                    <div className="flex flex-wrap gap-1.5 mt-1.5">
+                      {[
+                        { label: '+6 Jam', ms: 6 * 3600 * 1000 },
+                        { label: '+12 Jam', ms: 12 * 3600 * 1000 },
+                        { label: '+24 Jam', ms: 24 * 3600 * 1000 },
+                      ].map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() =>
+                            handleSaveFlashSaleTimer(new Date(Date.now() + preset.ms).toISOString())
+                          }
+                          className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white border border-red-200 text-red-800 hover:bg-red-100 transition cursor-pointer"
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="datetime-local"
+                      value={flashSaleEndsAtInput}
+                      onChange={(e) => setFlashSaleEndsAtInput(e.target.value)}
+                      className="h-9 px-2.5 rounded-xl border border-red-200 bg-white text-xs text-neutral-900 focus:outline-none focus:border-red-700"
+                    />
+                    <button
+                      type="button"
+                      disabled={savingFlashTimer}
+                      onClick={() => handleSaveFlashSaleTimer()}
+                      className="h-9 px-3.5 rounded-xl bg-[#881B24] hover:bg-[#6B0F1A] disabled:opacity-50 text-white text-xs font-semibold transition cursor-pointer shrink-0"
+                    >
+                      {savingFlashTimer ? 'Menyimpan...' : 'Simpan Timer'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Cari & Pilih Barang Flash Sale */}
+              <div className="relative mb-3">
+                <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={flashSaleSearchQuery}
+                  onChange={(e) => setFlashSaleSearchQuery(e.target.value)}
+                  placeholder="Cari barang untuk dimasukkan ke Xmas Flash Sale..."
+                  className="w-full h-9 pl-8 pr-8 rounded-xl border border-neutral-300 bg-neutral-50 focus:bg-white focus:border-neutral-900 text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none transition"
+                />
+                {flashSaleSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setFlashSaleSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="max-h-80 overflow-y-auto divide-y divide-neutral-100 border border-neutral-200 rounded-xl">
+                {(() => {
+                  const q = flashSaleSearchQuery.trim().toLowerCase();
+                  const sortedList = [...products]
+                    .filter((p) => {
+                      if (!q) return true;
+                      return [p.name, p.category, p.categoryLabel]
+                        .filter(Boolean)
+                        .join(' ')
+                        .toLowerCase()
+                        .includes(q);
+                    })
+                    .sort((a, b) => {
+                      const aOn = Boolean((a.no_size_stock as any)?._flash_sale?.active);
+                      const bOn = Boolean((b.no_size_stock as any)?._flash_sale?.active);
+                      return Number(bOn) - Number(aOn);
+                    });
+
+                  if (sortedList.length === 0) {
+                    return (
+                      <p className="text-xs text-neutral-500 text-center py-5">
+                        Produk tidak ditemukan.
+                      </p>
+                    );
+                  }
+
+                  return sortedList.map((item) => {
+                    const fsMeta =
+                      item.no_size_stock && typeof item.no_size_stock === 'object'
+                        ? (item.no_size_stock as any)._flash_sale
+                        : null;
+                    const isChecked = Boolean(fsMeta?.active);
+                    const storedFake = Number(fsMeta?.fake_original_price) || 0;
+                    const defaultFakeOrig =
+                      storedFake > item.price
+                        ? storedFake
+                        : calcFakeOriginalFromDiscount(item.price, Number(bulkFlashDiscount) || 20);
+                    const currentFakeInputVal =
+                      flashSaleDraftPrices[item.id] !== undefined
+                        ? flashSaleDraftPrices[item.id]
+                        : String(defaultFakeOrig);
+                    const numericFakeOrig = Number(currentFakeInputVal) || 0;
+                    const derivedPct =
+                      numericFakeOrig > item.price
+                        ? Math.round(((numericFakeOrig - item.price) / numericFakeOrig) * 100)
+                        : 0;
+                    const currentPctVal =
+                      flashSaleDraftDiscounts[item.id] !== undefined
+                        ? flashSaleDraftDiscounts[item.id]
+                        : String(derivedPct);
+
+                    const applyDiscountPct = (rawPctStr: string) => {
+                      const pctNum = Math.min(95, Math.max(0, Number(rawPctStr) || 0));
+                      const nextFakeOrig = calcFakeOriginalFromDiscount(item.price, pctNum);
+                      setFlashSaleDraftDiscounts((prev) => ({ ...prev, [item.id]: rawPctStr }));
+                      setFlashSaleDraftPrices((prev) => ({
+                        ...prev,
+                        [item.id]: String(nextFakeOrig),
+                      }));
+                    };
+
+                    return (
+                      <div
+                        key={item.id}
+                        className={`p-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 ${
+                          isChecked ? 'bg-red-50/40' : 'bg-white'
+                        }`}
+                      >
+                        <label className="flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            disabled={savingFlashSaleId === item.id}
+                            onChange={(e) => handleToggleFlashSaleItem(item, e.target.checked)}
+                            className="w-4 h-4 rounded accent-[#881B24] cursor-pointer shrink-0"
+                          />
+                          <img
+                            src={item.image}
+                            alt={item.name}
+                            className="w-9 h-9 rounded-lg object-cover bg-neutral-100 border border-neutral-200 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-neutral-900 truncate">
+                              {item.name}
+                            </p>
+                            <p className="text-[11px] text-neutral-500">
+                              Jual: <span className="font-semibold text-neutral-700">{formatRupiah(item.price)}</span>
+                              {numericFakeOrig > item.price && (
+                                <span className="ml-1.5 text-neutral-400">
+                                  · Coret: <span className="line-through">{formatRupiah(numericFakeOrig)}</span>{' '}
+                                  <span className="text-red-700 font-bold">(-{derivedPct}%)</span>
+                                </span>
+                              )}
+                            </p>
+                          </div>
+                        </label>
+
+                        <div className="flex flex-wrap items-center gap-1.5 pl-6 lg:pl-0 shrink-0">
+                          {/* Preset Cepat % */}
+                          <div className="flex items-center gap-1 mr-1">
+                            {[10, 20, 30, 50].map((pctPreset) => (
+                              <button
+                                key={pctPreset}
+                                type="button"
+                                onClick={() => applyDiscountPct(String(pctPreset))}
+                                className={`px-1.5 h-7 rounded-md text-[10px] font-bold border transition cursor-pointer ${
+                                  Number(currentPctVal) === pctPreset
+                                    ? 'bg-[#881B24] text-white border-[#881B24]'
+                                    : 'bg-neutral-50 text-neutral-600 border-neutral-200 hover:bg-red-50 hover:text-red-800'
+                                }`}
+                              >
+                                {pctPreset}%
+                              </button>
+                            ))}
+                          </div>
+
+                          {/* Input Diskon % */}
+                          <div className="flex items-center border border-neutral-300 rounded-lg bg-white overflow-hidden h-8">
+                            <input
+                              type="number"
+                              min={1}
+                              max={95}
+                              value={currentPctVal}
+                              onChange={(e) => applyDiscountPct(e.target.value)}
+                              className="w-11 h-full px-1.5 text-xs font-bold text-center text-red-800 focus:outline-none"
+                              title="Persentase diskon tampilan"
+                            />
+                            <span className="pr-1.5 text-[11px] font-bold text-neutral-500">%</span>
+                          </div>
+
+                          {/* Input Harga Coret Rp */}
+                          <div
+                            className="flex items-center border border-neutral-300 rounded-lg bg-white overflow-hidden h-8"
+                            title="Harga coret tampilan (sebelum diskon)"
+                          >
+                            <span className="pl-2 text-[10px] text-neutral-400 font-medium">Coret</span>
+                            <input
+                              type="number"
+                              min={0}
+                              value={currentFakeInputVal}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                const num = Number(val) || 0;
+                                const pct =
+                                  num > item.price
+                                    ? Math.round(((num - item.price) / num) * 100)
+                                    : 0;
+                                setFlashSaleDraftPrices((prev) => ({ ...prev, [item.id]: val }));
+                                setFlashSaleDraftDiscounts((prev) => ({
+                                  ...prev,
+                                  [item.id]: String(pct),
+                                }));
+                              }}
+                              placeholder="Harga coret"
+                              className="w-24 h-full px-1.5 text-xs font-bold text-neutral-600 line-through focus:no-underline focus:text-neutral-900 focus:outline-none"
+                            />
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={savingFlashSaleId === item.id}
+                            onClick={() => handleSaveFlashSalePrice(item)}
+                            className="h-8 px-2.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-white text-[11px] font-semibold transition cursor-pointer"
+                          >
+                            {savingFlashSaleId === item.id ? '...' : isChecked ? 'Update' : 'Pasang'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
+            </section>
+        </main>
+        </div>
+      );
+    }
+
     if (adminTab === 'orders') {
       return (
         <div className="min-h-screen bg-neutral-50 text-neutral-900">
@@ -2215,6 +2665,18 @@ export default function App() {
                 <span className="inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-bold ${(adminTab as string) === 'revenue' ? 'bg-white text-zinc-950' : 'bg-zinc-950 text-white'}">Rp</span>
                 <span>Pemasukan</span>
               </button>
+                <button
+                  type="button"
+                  onClick={() => setAdminTab('store_settings')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${(adminTab as string) === 'store_settings' ? 'bg-zinc-950 text-white border-zinc-950' : 'bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200'}`}
+                >
+                  <span>⚙️ Toko & Flash Sale</span>
+                  {storePauseState.paused && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-zinc-950 text-[9px] font-extrabold leading-none">
+                      PAUSED
+                    </span>
+                  )}
+                </button>
             <button
                 onClick={() => {
                   window.location.hash = '';
@@ -2274,6 +2736,18 @@ export default function App() {
                 <span className="inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-bold ${(adminTab as string) === 'revenue' ? 'bg-white text-zinc-950' : 'bg-zinc-950 text-white'}">Rp</span>
                 <span>Pemasukan</span>
               </button>
+                <button
+                  type="button"
+                  onClick={() => setAdminTab('store_settings')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${(adminTab as string) === 'store_settings' ? 'bg-zinc-950 text-white border-zinc-950' : 'bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200'}`}
+                >
+                  <span>⚙️ Toko & Flash Sale</span>
+                  {storePauseState.paused && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-zinc-950 text-[9px] font-extrabold leading-none">
+                      PAUSED
+                    </span>
+                  )}
+                </button>
             <button
                 onClick={() => {
                   window.location.hash = '';
@@ -2783,371 +3257,7 @@ export default function App() {
             </form>
           </section>
 
-            {/* Kontrol Status & Pause Website */}
-            <section
-              className={`rounded-2xl p-5 sm:p-6 shadow-sm border transition ${
-                storePauseState.paused
-                  ? 'bg-amber-50/80 border-amber-300'
-                  : 'bg-white border-neutral-200'
-              }`}
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="font-bold text-base text-neutral-900">
-                      Status Website (Maintenance Mode)
-                    </h2>
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
-                        storePauseState.paused
-                          ? 'bg-amber-200 text-amber-950'
-                          : 'bg-emerald-100 text-emerald-800'
-                      }`}
-                    >
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          storePauseState.paused ? 'bg-amber-600 animate-pulse' : 'bg-emerald-600'
-                        }`}
-                      />
-                      {storePauseState.paused ? 'DI-PAUSE' : 'AKTIF (LIVE)'}
-                    </span>
-                  </div>
-                  <p className="text-xs text-neutral-600 mt-1">
-                    {storePauseState.paused
-                      ? 'Customer saat ini melihat layar Maintenance dan tidak bisa melihat katalog atau checkout.'
-                      : 'Website sedang live. Aktifkan Pause kalau mau edit-edit katalog tanpa dilihat customer.'}
-                  </p>
-                </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  {storePauseState.paused && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAdminBypassPause(true);
-                        window.history.replaceState(null, '', '/?preview=1');
-                        setIsAdminRoute(false);
-                      }}
-                      className="h-9 px-3.5 rounded-xl bg-white hover:bg-neutral-100 border border-neutral-300 text-neutral-900 text-xs font-semibold transition cursor-pointer"
-                    >
-                      👁️ Preview Toko (Admin)
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    disabled={savingStorePause}
-                    onClick={() => handleToggleStorePause(!storePauseState.paused)}
-                    className={`h-9 px-4 rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50 ${
-                      storePauseState.paused
-                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
-                        : 'bg-amber-500 hover:bg-amber-600 text-zinc-950 shadow-sm'
-                    }`}
-                  >
-                    {savingStorePause
-                      ? 'Memproses...'
-                      : storePauseState.paused
-                      ? '▶️ Aktifkan Kembali Website'
-                      : '⏸️ Pause Website'}
-                  </button>
-                </div>
-              </div>
-
-              <div className="mt-3.5 pt-3.5 border-t border-neutral-200/80 flex flex-col sm:flex-row gap-2">
-                <input
-                  type="text"
-                  value={storePauseDraftMsg}
-                  onChange={(e) => setStorePauseDraftMsg(e.target.value)}
-                  placeholder="Pesan yang tampil ke customer saat website di-pause..."
-                  className="flex-1 h-9 px-3 rounded-xl border border-neutral-300 bg-white text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-neutral-900"
-                />
-                <button
-                  type="button"
-                  disabled={savingStorePause}
-                  onClick={() => handleToggleStorePause(storePauseState.paused)}
-                  className="h-9 px-3.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-white text-xs font-semibold transition cursor-pointer shrink-0"
-                >
-                  Simpan Pesan
-                </button>
-              </div>
-            </section>
-
-            {/* Kelola Xmas Flash Sale */}
-            <section className="bg-white border border-red-200 rounded-2xl p-5 sm:p-6 shadow-sm">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-neutral-200">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="font-bold text-base text-neutral-900">
-                      🎄 Kelola Xmas Flash Sale
-                    </h2>
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-800">
-                      {flashSaleItems.length} Aktif
-                    </span>
-                  </div>
-                  <p className="text-xs text-neutral-500 mt-0.5">
-                    Harga jual tetap harga asli (tidak turun) — diskon % & harga coret tampil sebagai tulisan promo.
-                  </p>
-                </div>
-
-                {/* Diskon Massal % */}
-                <div className="flex items-center gap-1.5 bg-neutral-50 border border-neutral-200 rounded-xl px-2.5 py-1.5 self-start sm:self-auto">
-                  <span className="text-[11px] font-semibold text-neutral-600">Diskon Massal:</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={95}
-                    value={bulkFlashDiscount}
-                    onChange={(e) => setBulkFlashDiscount(e.target.value)}
-                    className="w-12 h-7 px-1.5 rounded-lg border border-neutral-300 bg-white text-xs font-bold text-center text-neutral-900 focus:outline-none focus:border-red-700"
-                  />
-                  <span className="text-xs font-bold text-neutral-600">%</span>
-                  <button
-                    type="button"
-                    disabled={savingBulkDiscount}
-                    onClick={handleApplyBulkFlashDiscount}
-                    className="h-7 px-2.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-white text-[11px] font-semibold transition cursor-pointer"
-                  >
-                    {savingBulkDiscount ? '...' : 'Terapkan'}
-                  </button>
-                </div>
-              </div>
-
-              {/* Atur Waktu Berakhir Countdown */}
-              <div className="bg-red-50/60 border border-red-200/80 rounded-xl p-3.5 mb-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                  <div>
-                    <p className="text-xs font-bold text-red-950">Batas Waktu Countdown</p>
-                    <div className="flex flex-wrap gap-1.5 mt-1.5">
-                      {[
-                        { label: '+6 Jam', ms: 6 * 3600 * 1000 },
-                        { label: '+12 Jam', ms: 12 * 3600 * 1000 },
-                        { label: '+24 Jam', ms: 24 * 3600 * 1000 },
-                      ].map((preset) => (
-                        <button
-                          key={preset.label}
-                          type="button"
-                          onClick={() =>
-                            handleSaveFlashSaleTimer(new Date(Date.now() + preset.ms).toISOString())
-                          }
-                          className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white border border-red-200 text-red-800 hover:bg-red-100 transition cursor-pointer"
-                        >
-                          {preset.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="datetime-local"
-                      value={flashSaleEndsAtInput}
-                      onChange={(e) => setFlashSaleEndsAtInput(e.target.value)}
-                      className="h-9 px-2.5 rounded-xl border border-red-200 bg-white text-xs text-neutral-900 focus:outline-none focus:border-red-700"
-                    />
-                    <button
-                      type="button"
-                      disabled={savingFlashTimer}
-                      onClick={() => handleSaveFlashSaleTimer()}
-                      className="h-9 px-3.5 rounded-xl bg-[#881B24] hover:bg-[#6B0F1A] disabled:opacity-50 text-white text-xs font-semibold transition cursor-pointer shrink-0"
-                    >
-                      {savingFlashTimer ? 'Menyimpan...' : 'Simpan Timer'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Cari & Pilih Barang Flash Sale */}
-              <div className="relative mb-3">
-                <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={flashSaleSearchQuery}
-                  onChange={(e) => setFlashSaleSearchQuery(e.target.value)}
-                  placeholder="Cari barang untuk dimasukkan ke Xmas Flash Sale..."
-                  className="w-full h-9 pl-8 pr-8 rounded-xl border border-neutral-300 bg-neutral-50 focus:bg-white focus:border-neutral-900 text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none transition"
-                />
-                {flashSaleSearchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setFlashSaleSearchQuery('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-
-              <div className="max-h-80 overflow-y-auto divide-y divide-neutral-100 border border-neutral-200 rounded-xl">
-                {(() => {
-                  const q = flashSaleSearchQuery.trim().toLowerCase();
-                  const sortedList = [...products]
-                    .filter((p) => {
-                      if (!q) return true;
-                      return [p.name, p.category, p.categoryLabel]
-                        .filter(Boolean)
-                        .join(' ')
-                        .toLowerCase()
-                        .includes(q);
-                    })
-                    .sort((a, b) => {
-                      const aOn = Boolean((a.no_size_stock as any)?._flash_sale?.active);
-                      const bOn = Boolean((b.no_size_stock as any)?._flash_sale?.active);
-                      return Number(bOn) - Number(aOn);
-                    });
-
-                  if (sortedList.length === 0) {
-                    return (
-                      <p className="text-xs text-neutral-500 text-center py-5">
-                        Produk tidak ditemukan.
-                      </p>
-                    );
-                  }
-
-                  return sortedList.map((item) => {
-                    const fsMeta =
-                      item.no_size_stock && typeof item.no_size_stock === 'object'
-                        ? (item.no_size_stock as any)._flash_sale
-                        : null;
-                    const isChecked = Boolean(fsMeta?.active);
-                    const storedFake = Number(fsMeta?.fake_original_price) || 0;
-                    const defaultFakeOrig =
-                      storedFake > item.price
-                        ? storedFake
-                        : calcFakeOriginalFromDiscount(item.price, Number(bulkFlashDiscount) || 20);
-                    const currentFakeInputVal =
-                      flashSaleDraftPrices[item.id] !== undefined
-                        ? flashSaleDraftPrices[item.id]
-                        : String(defaultFakeOrig);
-                    const numericFakeOrig = Number(currentFakeInputVal) || 0;
-                    const derivedPct =
-                      numericFakeOrig > item.price
-                        ? Math.round(((numericFakeOrig - item.price) / numericFakeOrig) * 100)
-                        : 0;
-                    const currentPctVal =
-                      flashSaleDraftDiscounts[item.id] !== undefined
-                        ? flashSaleDraftDiscounts[item.id]
-                        : String(derivedPct);
-
-                    const applyDiscountPct = (rawPctStr: string) => {
-                      const pctNum = Math.min(95, Math.max(0, Number(rawPctStr) || 0));
-                      const nextFakeOrig = calcFakeOriginalFromDiscount(item.price, pctNum);
-                      setFlashSaleDraftDiscounts((prev) => ({ ...prev, [item.id]: rawPctStr }));
-                      setFlashSaleDraftPrices((prev) => ({
-                        ...prev,
-                        [item.id]: String(nextFakeOrig),
-                      }));
-                    };
-
-                    return (
-                      <div
-                        key={item.id}
-                        className={`p-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 ${
-                          isChecked ? 'bg-red-50/40' : 'bg-white'
-                        }`}
-                      >
-                        <label className="flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            disabled={savingFlashSaleId === item.id}
-                            onChange={(e) => handleToggleFlashSaleItem(item, e.target.checked)}
-                            className="w-4 h-4 rounded accent-[#881B24] cursor-pointer shrink-0"
-                          />
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                            className="w-9 h-9 rounded-lg object-cover bg-neutral-100 border border-neutral-200 shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <p className="text-xs font-semibold text-neutral-900 truncate">
-                              {item.name}
-                            </p>
-                            <p className="text-[11px] text-neutral-500">
-                              Jual: <span className="font-semibold text-neutral-700">{formatRupiah(item.price)}</span>
-                              {numericFakeOrig > item.price && (
-                                <span className="ml-1.5 text-neutral-400">
-                                  · Coret: <span className="line-through">{formatRupiah(numericFakeOrig)}</span>{' '}
-                                  <span className="text-red-700 font-bold">(-{derivedPct}%)</span>
-                                </span>
-                              )}
-                            </p>
-                          </div>
-                        </label>
-
-                        <div className="flex flex-wrap items-center gap-1.5 pl-6 lg:pl-0 shrink-0">
-                          {/* Preset Cepat % */}
-                          <div className="flex items-center gap-1 mr-1">
-                            {[10, 20, 30, 50].map((pctPreset) => (
-                              <button
-                                key={pctPreset}
-                                type="button"
-                                onClick={() => applyDiscountPct(String(pctPreset))}
-                                className={`px-1.5 h-7 rounded-md text-[10px] font-bold border transition cursor-pointer ${
-                                  Number(currentPctVal) === pctPreset
-                                    ? 'bg-[#881B24] text-white border-[#881B24]'
-                                    : 'bg-neutral-50 text-neutral-600 border-neutral-200 hover:bg-red-50 hover:text-red-800'
-                                }`}
-                              >
-                                {pctPreset}%
-                              </button>
-                            ))}
-                          </div>
-
-                          {/* Input Diskon % */}
-                          <div className="flex items-center border border-neutral-300 rounded-lg bg-white overflow-hidden h-8">
-                            <input
-                              type="number"
-                              min={1}
-                              max={95}
-                              value={currentPctVal}
-                              onChange={(e) => applyDiscountPct(e.target.value)}
-                              className="w-11 h-full px-1.5 text-xs font-bold text-center text-red-800 focus:outline-none"
-                              title="Persentase diskon tampilan"
-                            />
-                            <span className="pr-1.5 text-[11px] font-bold text-neutral-500">%</span>
-                          </div>
-
-                          {/* Input Harga Coret Rp */}
-                          <div
-                            className="flex items-center border border-neutral-300 rounded-lg bg-white overflow-hidden h-8"
-                            title="Harga coret tampilan (sebelum diskon)"
-                          >
-                            <span className="pl-2 text-[10px] text-neutral-400 font-medium">Coret</span>
-                            <input
-                              type="number"
-                              min={0}
-                              value={currentFakeInputVal}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                const num = Number(val) || 0;
-                                const pct =
-                                  num > item.price
-                                    ? Math.round(((num - item.price) / num) * 100)
-                                    : 0;
-                                setFlashSaleDraftPrices((prev) => ({ ...prev, [item.id]: val }));
-                                setFlashSaleDraftDiscounts((prev) => ({
-                                  ...prev,
-                                  [item.id]: String(pct),
-                                }));
-                              }}
-                              placeholder="Harga coret"
-                              className="w-24 h-full px-1.5 text-xs font-bold text-neutral-600 line-through focus:no-underline focus:text-neutral-900 focus:outline-none"
-                            />
-                          </div>
-
-                          <button
-                            type="button"
-                            disabled={savingFlashSaleId === item.id}
-                            onClick={() => handleSaveFlashSalePrice(item)}
-                            className="h-8 px-2.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-white text-[11px] font-semibold transition cursor-pointer"
-                          >
-                            {savingFlashSaleId === item.id ? '...' : isChecked ? 'Update' : 'Pasang'}
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  });
-                })()}
-              </div>
-            </section>
 
           <section className="bg-white border border-neutral-200 rounded-2xl p-5 sm:p-6 shadow-sm">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
@@ -3548,6 +3658,7 @@ export default function App() {
               type="button"
               onClick={() => {
                 window.history.replaceState(null, '', '/#admin');
+                setAdminTab('store_settings');
                 setIsAdminRoute(true);
               }}
               className="px-2.5 py-1 rounded-lg bg-zinc-950 text-white text-[11px] font-semibold hover:bg-zinc-800 transition cursor-pointer"
