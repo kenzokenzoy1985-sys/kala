@@ -437,6 +437,82 @@ export default function App() {
   const [savingStockId, setSavingStockId] = useState<string | null>(null);
   const [autoSavedStockId, setAutoSavedStockId] = useState<string | null>(null);
   const [adminSearchQuery, setAdminSearchQuery] = useState('');
+  const [flashSaleSearchQuery, setFlashSaleSearchQuery] = useState('');
+  const [flashSaleEndsAtInput, setFlashSaleEndsAtInput] = useState('');
+  const [flashSaleDraftPrices, setFlashSaleDraftPrices] = useState<Record<string, string>>({});
+  const [savingFlashSaleId, setSavingFlashSaleId] = useState<string | null>(null);
+  const [savingFlashTimer, setSavingFlashTimer] = useState(false);
+  const [flashNow, setFlashNow] = useState(() => Date.now());
+  const flashScrollRef = React.useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const timer = setInterval(() => setFlashNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const flashSaleItems = useMemo(() => {
+    return products
+      .map((p) => {
+        const fsData =
+          p.no_size_stock && typeof p.no_size_stock === 'object'
+            ? (p.no_size_stock as any)._flash_sale
+            : null;
+        if (!fsData || !fsData.active || !(Number(fsData.price) > 0)) return null;
+        return {
+          ...p,
+          flashPrice: Number(fsData.price),
+          flashEndsAt: typeof fsData.ends_at === 'string' ? fsData.ends_at : '',
+        };
+      })
+      .filter((x): x is Product & { flashPrice: number; flashEndsAt: string } => x !== null);
+  }, [products]);
+
+  const activeFlashEndsAt = useMemo(() => {
+    const validDates = flashSaleItems
+      .map((i) => i.flashEndsAt)
+      .filter((d) => d && !Number.isNaN(Date.parse(d)))
+      .sort((a, b) => Date.parse(b) - Date.parse(a));
+    return validDates[0] || '';
+  }, [flashSaleItems]);
+
+  useEffect(() => {
+    if (activeFlashEndsAt && !flashSaleEndsAtInput) {
+      const dt = new Date(activeFlashEndsAt);
+      if (!Number.isNaN(dt.getTime())) {
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const localStr = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+        setFlashSaleEndsAtInput(localStr);
+      }
+    }
+  }, [activeFlashEndsAt]);
+
+  const flashCountdown = useMemo(() => {
+    const targetMs = activeFlashEndsAt
+      ? Date.parse(activeFlashEndsAt)
+      : (() => {
+          const endOfDay = new Date(flashNow);
+          endOfDay.setHours(23, 59, 59, 999);
+          return endOfDay.getTime();
+        })();
+    const diff = targetMs - flashNow;
+    if (activeFlashEndsAt && diff <= 0) {
+      return { expired: true, days: '00', hours: '00', minutes: '00', seconds: '00' };
+    }
+    const safeDiff = Math.max(0, diff);
+    const totalSec = Math.floor(safeDiff / 1000);
+    const d = Math.floor(totalSec / 86400);
+    const h = Math.floor((totalSec % 86400) / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return {
+      expired: false,
+      days: pad(d),
+      hours: pad(h),
+      minutes: pad(m),
+      seconds: pad(s),
+    };
+  }, [activeFlashEndsAt, flashNow]);
   const stockSaveTimersRef = React.useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const productsRef = React.useRef<Product[]>([]);
   productsRef.current = products;
@@ -738,6 +814,146 @@ export default function App() {
     stockSaveTimersRef.current[productId] = setTimeout(() => {
       persistStockAuto(productId, { stock: nextStock });
     }, 450);
+  };
+
+  const getResolvedFlashEndIso = () => {
+    if (flashSaleEndsAtInput) {
+      const parsed = new Date(flashSaleEndsAtInput);
+      if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+    }
+    if (activeFlashEndsAt) return activeFlashEndsAt;
+    return new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  };
+
+  const handleToggleFlashSaleItem = async (item: Product, enable: boolean) => {
+    if (!supabase) return;
+    const baseNss =
+      item.no_size_stock && typeof item.no_size_stock === 'object'
+        ? { ...item.no_size_stock }
+        : {};
+    const draftRaw = flashSaleDraftPrices[item.id];
+    const parsedDraft = draftRaw !== undefined ? Number(draftRaw) : 0;
+    const existingPrice = Number((baseNss as any)._flash_sale?.price) || 0;
+    const promoPrice =
+      parsedDraft > 0
+        ? parsedDraft
+        : existingPrice > 0
+        ? existingPrice
+        : Math.max(1000, Math.round(item.price * 0.8));
+
+    const nextNss = {
+      ...baseNss,
+      _flash_sale: {
+        active: enable,
+        price: promoPrice,
+        ends_at: getResolvedFlashEndIso(),
+      },
+    };
+
+    setSavingFlashSaleId(item.id);
+    const { error } = await supabase
+      .from('products')
+      .update({ no_size_stock: nextNss })
+      .eq('id', item.id);
+    setSavingFlashSaleId(null);
+
+    if (error) {
+      alert('Gagal update Flash Sale: ' + error.message);
+    } else {
+      setProducts((prev) =>
+        prev.map((p) => (p.id === item.id ? { ...p, no_size_stock: nextNss } : p))
+      );
+      if (enable) {
+        setFlashSaleDraftPrices((prev) => ({ ...prev, [item.id]: String(promoPrice) }));
+      }
+    }
+  };
+
+  const handleSaveFlashSalePrice = async (item: Product) => {
+    if (!supabase) return;
+    const rawVal = flashSaleDraftPrices[item.id];
+    const promoPrice = Number(rawVal);
+    if (!promoPrice || promoPrice <= 0) {
+      alert('Masukkan harga promo Flash Sale yang valid.');
+      return;
+    }
+    const baseNss =
+      item.no_size_stock && typeof item.no_size_stock === 'object'
+        ? { ...item.no_size_stock }
+        : {};
+    const nextNss = {
+      ...baseNss,
+      _flash_sale: {
+        active: true,
+        price: promoPrice,
+        ends_at: getResolvedFlashEndIso(),
+      },
+    };
+
+    setSavingFlashSaleId(item.id);
+    const { error } = await supabase
+      .from('products')
+      .update({ no_size_stock: nextNss })
+      .eq('id', item.id);
+    setSavingFlashSaleId(null);
+
+    if (error) {
+      alert('Gagal menyimpan harga promo: ' + error.message);
+    } else {
+      setProducts((prev) =>
+        prev.map((p) => (p.id === item.id ? { ...p, no_size_stock: nextNss } : p))
+      );
+    }
+  };
+
+  const handleSaveFlashSaleTimer = async (overrideIso?: string) => {
+    if (!supabase) return;
+    const endIso = overrideIso || getResolvedFlashEndIso();
+    if (overrideIso) {
+      const dt = new Date(overrideIso);
+      const pad = (n: number) => String(n).padStart(2, '0');
+      setFlashSaleEndsAtInput(
+        `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`
+      );
+    }
+    if (flashSaleItems.length === 0) {
+      alert('Timer siap! Centang minimal 1 produk di bawah untuk mengaktifkan strip Flash Sale.');
+      return;
+    }
+    setSavingFlashTimer(true);
+    const updates = await Promise.all(
+      flashSaleItems.map(async (item) => {
+        const baseNss =
+          item.no_size_stock && typeof item.no_size_stock === 'object'
+            ? { ...item.no_size_stock }
+            : {};
+        const nextNss = {
+          ...baseNss,
+          _flash_sale: {
+            active: true,
+            price: item.flashPrice,
+            ends_at: endIso,
+          },
+        };
+        const { error } = await supabase
+          .from('products')
+          .update({ no_size_stock: nextNss })
+          .eq('id', item.id);
+        return { id: item.id, nextNss, error };
+      })
+    );
+    setSavingFlashTimer(false);
+    const failed = updates.find((u) => u.error);
+    if (failed?.error) {
+      alert('Gagal update timer: ' + failed.error.message);
+    } else {
+      setProducts((prev) =>
+        prev.map((p) => {
+          const found = updates.find((u) => u.id === p.id);
+          return found ? { ...p, no_size_stock: found.nextNss } : p;
+        })
+      );
+    }
   };
 
   const handleToggleSoldOut = async (item: Product) => {
@@ -2308,6 +2524,196 @@ export default function App() {
             </form>
           </section>
 
+            {/* Kelola Xmas Flash Sale */}
+            <section className="bg-white border border-red-200 rounded-2xl p-5 sm:p-6 shadow-sm">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-4 border-b border-neutral-200">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-bold text-base text-neutral-900">
+                      🎄 Kelola Xmas Flash Sale
+                    </h2>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-800">
+                      {flashSaleItems.length} Aktif
+                    </span>
+                  </div>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    Centang barang yang mau ditampilin di strip Crimson Velvet & atur harga promonya.
+                  </p>
+                </div>
+              </div>
+
+              {/* Atur Waktu Berakhir Countdown */}
+              <div className="bg-red-50/60 border border-red-200/80 rounded-xl p-3.5 mb-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div>
+                    <p className="text-xs font-bold text-red-950">Batas Waktu Countdown</p>
+                    <div className="flex flex-wrap gap-1.5 mt-1.5">
+                      {[
+                        { label: '+6 Jam', ms: 6 * 3600 * 1000 },
+                        { label: '+12 Jam', ms: 12 * 3600 * 1000 },
+                        { label: '+24 Jam', ms: 24 * 3600 * 1000 },
+                      ].map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() =>
+                            handleSaveFlashSaleTimer(new Date(Date.now() + preset.ms).toISOString())
+                          }
+                          className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white border border-red-200 text-red-800 hover:bg-red-100 transition cursor-pointer"
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="datetime-local"
+                      value={flashSaleEndsAtInput}
+                      onChange={(e) => setFlashSaleEndsAtInput(e.target.value)}
+                      className="h-9 px-2.5 rounded-xl border border-red-200 bg-white text-xs text-neutral-900 focus:outline-none focus:border-red-700"
+                    />
+                    <button
+                      type="button"
+                      disabled={savingFlashTimer}
+                      onClick={() => handleSaveFlashSaleTimer()}
+                      className="h-9 px-3.5 rounded-xl bg-[#881B24] hover:bg-[#6B0F1A] disabled:opacity-50 text-white text-xs font-semibold transition cursor-pointer shrink-0"
+                    >
+                      {savingFlashTimer ? 'Menyimpan...' : 'Simpan Timer'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Cari & Pilih Barang Flash Sale */}
+              <div className="relative mb-3">
+                <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={flashSaleSearchQuery}
+                  onChange={(e) => setFlashSaleSearchQuery(e.target.value)}
+                  placeholder="Cari barang untuk dimasukkan ke Xmas Flash Sale..."
+                  className="w-full h-9 pl-8 pr-8 rounded-xl border border-neutral-300 bg-neutral-50 focus:bg-white focus:border-neutral-900 text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none transition"
+                />
+                {flashSaleSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setFlashSaleSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="max-h-72 overflow-y-auto divide-y divide-neutral-100 border border-neutral-200 rounded-xl">
+                {(() => {
+                  const q = flashSaleSearchQuery.trim().toLowerCase();
+                  const sortedList = [...products]
+                    .filter((p) => {
+                      if (!q) return true;
+                      return [p.name, p.category, p.categoryLabel]
+                        .filter(Boolean)
+                        .join(' ')
+                        .toLowerCase()
+                        .includes(q);
+                    })
+                    .sort((a, b) => {
+                      const aOn = Boolean((a.no_size_stock as any)?._flash_sale?.active);
+                      const bOn = Boolean((b.no_size_stock as any)?._flash_sale?.active);
+                      return Number(bOn) - Number(aOn);
+                    });
+
+                  if (sortedList.length === 0) {
+                    return (
+                      <p className="text-xs text-neutral-500 text-center py-5">
+                        Produk tidak ditemukan.
+                      </p>
+                    );
+                  }
+
+                  return sortedList.map((item) => {
+                    const fsMeta =
+                      item.no_size_stock && typeof item.no_size_stock === 'object'
+                        ? (item.no_size_stock as any)._flash_sale
+                        : null;
+                    const isChecked = Boolean(fsMeta?.active && Number(fsMeta?.price) > 0);
+                    const currentInputVal =
+                      flashSaleDraftPrices[item.id] !== undefined
+                        ? flashSaleDraftPrices[item.id]
+                        : fsMeta?.price
+                        ? String(fsMeta.price)
+                        : String(Math.max(1000, Math.round(item.price * 0.8)));
+                    const numericDraft = Number(currentInputVal) || 0;
+                    const offPct =
+                      item.price > numericDraft && numericDraft > 0
+                        ? Math.round(((item.price - numericDraft) / item.price) * 100)
+                        : 0;
+
+                    return (
+                      <div
+                        key={item.id}
+                        className={`p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+                          isChecked ? 'bg-red-50/40' : 'bg-white'
+                        }`}
+                      >
+                        <label className="flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            disabled={savingFlashSaleId === item.id}
+                            onChange={(e) => handleToggleFlashSaleItem(item, e.target.checked)}
+                            className="w-4 h-4 rounded accent-[#881B24] cursor-pointer shrink-0"
+                          />
+                          <img
+                            src={item.image}
+                            alt={item.name}
+                            className="w-9 h-9 rounded-lg object-cover bg-neutral-100 border border-neutral-200 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-neutral-900 truncate">
+                              {item.name}
+                            </p>
+                            <p className="text-[11px] text-neutral-500">
+                              Normal: {formatRupiah(item.price)}
+                              {offPct > 0 && (
+                                <span className="ml-1.5 text-red-700 font-bold">(-{offPct}%)</span>
+                              )}
+                            </p>
+                          </div>
+                        </label>
+
+                        <div className="flex items-center gap-1.5 pl-6 sm:pl-0 shrink-0">
+                          <span className="text-[11px] text-neutral-500 font-medium">Rp</span>
+                          <input
+                            type="number"
+                            min={0}
+                            value={currentInputVal}
+                            onChange={(e) =>
+                              setFlashSaleDraftPrices((prev) => ({
+                                ...prev,
+                                [item.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="Harga promo"
+                            className="w-28 h-8 px-2 rounded-lg border border-neutral-300 text-xs font-bold text-neutral-900 focus:outline-none focus:border-red-700"
+                          />
+                          <button
+                            type="button"
+                            disabled={savingFlashSaleId === item.id}
+                            onClick={() => handleSaveFlashSalePrice(item)}
+                            className="h-8 px-2.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-white text-[11px] font-semibold transition cursor-pointer"
+                          >
+                            {savingFlashSaleId === item.id ? '...' : isChecked ? 'Update' : 'Pasang'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
+            </section>
+
           <section className="bg-white border border-neutral-200 rounded-2xl p-5 sm:p-6 shadow-sm">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                 <h2 className="font-bold text-base">
@@ -2894,6 +3300,151 @@ export default function App() {
               )}
             </div>
           </section>
+
+        {/* Xmas Flash Sale — Crimson Velvet Compact Strip */}
+        {flashSaleItems.length > 0 && !flashCountdown.expired && (
+          <section
+            aria-label="Xmas Flash Sale"
+            className="mb-7 rounded-2xl p-3 sm:p-4 text-white shadow-lg border border-red-300/25 relative overflow-hidden"
+            style={{
+              background: 'linear-gradient(135deg, #6B0F1A 0%, #991B1B 50%, #450A0A 100%)',
+            }}
+          >
+            <div
+              className="pointer-events-none absolute -top-12 -right-12 w-44 h-44 rounded-full opacity-20"
+              style={{ background: 'radial-gradient(circle, #FDE68A 0%, transparent 70%)' }}
+            />
+            <div className="relative z-10 grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-2.5 mb-3">
+              <div className="flex items-center justify-between sm:justify-start gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tracking-wide bg-white/15 border border-white/25 text-amber-200">
+                    🎄 XMAS FLASH SALE
+                  </span>
+                  <span className="text-[11px] text-red-100/85 font-medium hidden md:inline">
+                    Stok terbatas
+                  </span>
+                </div>
+                <div className="flex sm:hidden items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label="Geser kiri"
+                    onClick={() => flashScrollRef.current?.scrollBy({ left: -260, behavior: 'smooth' })}
+                    className="w-6 h-6 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white text-xs font-bold cursor-pointer"
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Geser kanan"
+                    onClick={() => flashScrollRef.current?.scrollBy({ left: 260, behavior: 'smooth' })}
+                    className="w-6 h-6 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white text-xs font-bold cursor-pointer"
+                  >
+                    ›
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-col items-center justify-center">
+                <span className="text-[9px] uppercase tracking-[0.16em] text-amber-200/90 font-semibold mb-1">
+                  Berakhir dalam
+                </span>
+                <div className="flex items-center gap-1.5 font-mono">
+                  {Number(flashCountdown.days) > 0 && (
+                    <>
+                      <span className="min-w-[34px] h-8 px-1.5 rounded-lg bg-white text-[#7F1D1D] font-black text-[17px] leading-none flex items-center justify-center shadow-sm tabular-nums">
+                        {flashCountdown.days}
+                      </span>
+                      <span className="text-amber-200 font-black text-sm">:</span>
+                    </>
+                  )}
+                  <span className="min-w-[34px] h-8 px-1.5 rounded-lg bg-white text-[#7F1D1D] font-black text-[17px] leading-none flex items-center justify-center shadow-sm tabular-nums">
+                    {flashCountdown.hours}
+                  </span>
+                  <span className="text-amber-200 font-black text-sm">:</span>
+                  <span className="min-w-[34px] h-8 px-1.5 rounded-lg bg-white text-[#7F1D1D] font-black text-[17px] leading-none flex items-center justify-center shadow-sm tabular-nums">
+                    {flashCountdown.minutes}
+                  </span>
+                  <span className="text-amber-200 font-black text-sm">:</span>
+                  <span className="min-w-[34px] h-8 px-1.5 rounded-lg bg-amber-300 text-[#450A0A] font-black text-[17px] leading-none flex items-center justify-center shadow-sm tabular-nums">
+                    {flashCountdown.seconds}
+                  </span>
+                </div>
+              </div>
+
+              <div className="hidden sm:flex items-center justify-end gap-1.5">
+                <button
+                  type="button"
+                  aria-label="Geser kiri"
+                  onClick={() => flashScrollRef.current?.scrollBy({ left: -280, behavior: 'smooth' })}
+                  className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 flex items-center justify-center text-white text-sm font-bold transition cursor-pointer"
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  aria-label="Geser kanan"
+                  onClick={() => flashScrollRef.current?.scrollBy({ left: 280, behavior: 'smooth' })}
+                  className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 flex items-center justify-center text-white text-sm font-bold transition cursor-pointer"
+                >
+                  ›
+                </button>
+              </div>
+            </div>
+
+            <div
+              ref={flashScrollRef}
+              className="relative z-10 flex gap-2.5 overflow-x-auto pb-1 scroll-smooth"
+            >
+              {flashSaleItems.map((item) => {
+                const discountPct =
+                  item.price > item.flashPrice
+                    ? Math.round(((item.price - item.flashPrice) / item.price) * 100)
+                    : 0;
+                return (
+                  <div
+                    key={item.id}
+                    onClick={() =>
+                      setSelectedProductModal({
+                        ...item,
+                        price: item.flashPrice,
+                        originalPrice: item.price > item.flashPrice ? item.price : item.originalPrice,
+                        tag: '⚡ XMAS FLASH',
+                      })
+                    }
+                    className="w-[126px] sm:w-[138px] shrink-0 bg-white text-zinc-900 rounded-xl overflow-hidden shadow-sm hover:-translate-y-0.5 transition cursor-pointer group border border-white/40"
+                  >
+                    <div className="aspect-[4/4] bg-zinc-100 relative overflow-hidden">
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                        loading="lazy"
+                      />
+                      {discountPct > 0 && (
+                        <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-[#881B24] text-amber-200 text-[10px] font-extrabold shadow-sm">
+                          -{discountPct}%
+                        </span>
+                      )}
+                    </div>
+                    <div className="p-2">
+                      <p className="text-[11px] font-semibold text-zinc-800 truncate leading-tight">
+                        {item.name}
+                      </p>
+                      {item.price > item.flashPrice && (
+                        <p className="text-[10px] text-zinc-400 line-through mt-0.5 leading-tight">
+                          {formatRupiah(item.price)}
+                        </p>
+                      )}
+                      <p className="text-xs font-extrabold text-[#881B24] mt-0.5 leading-tight">
+                        {formatRupiah(item.flashPrice)}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
           {/* Product Catalog Section */}
           <section id="katalog" className="scroll-mt-24">
